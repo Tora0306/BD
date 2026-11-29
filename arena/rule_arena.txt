@@ -1,10 +1,9 @@
-Maintain {{var_arena}} as a valid JSON STRING: {"pt":0,"league":"ブロンズ","step":0,"win":0,"lose":0,"streak":0,"best":0,"cup":{"day":0,"won":0,"out":false},"title":[],"bet":[],"last":""}. Change it only for results confirmed in the chat at the arena (ティナ). G and XP belong to abyss_state, not here.
-- 階級戦 won: win+1, step+1, pt += that match's P. Beating the league's last fight (ブロンズ 3rd, シルバー 4th, ゴールド 5th) also adds the clear-bonus P, sets step 0 and league to the next (ブロンズ→シルバー→ゴールド→王者); clearing ゴールド adds title "闘技場王者". Lost: lose+1, step unchanged.
-- 勝ち抜き戦: each win streak+1, pt += 5×streak, best = max(best, streak). Quitting resets streak to 0; a loss also adds lose+1.
-- 模擬戦: pt +10 for a win, +5 for a loss (win/lose unchanged).
-- 大会: a confirmed entry sets cup {"day":<game day>,"won":0,"out":false}; each match won adds won+1; a loss sets out true. Add the prize P when handed over; a champion adds title "レムリア杯優勝".
-- Bets: a placed bet appends {"m":<match no>,"on":<name>,"g":<G>,"x":<odds>}; remove it once that match's result is narrated.
-- Exchange: subtract the P actually spent.
-- last: after each confirmed result write one short Japanese line starting with 勝ち／負け／引き分け／終了／優勝／制覇／的中／外れ (e.g. "勝ち：剣闘士ガルド（階級戦）", "的中：+1,150G").
-Also maintain {{var_battle}} as a JSON STRING {"active":false,"from":"","mode":"","kind":"","foe":""}. When the player's fight actually begins set active true, from "闘技場", mode "キャラ戦" (named character or 闘士) or "魔物戦", kind (階級戦/勝ち抜き戦/模擬戦/大会) and foe; when its outcome is settled set active false. Watching a match is not the player's fight.
-Talk, browsing the panel or plans never change anything. If unclear, keep the current value.
+Maintain {{var_arena}} as a JSON STRING {"pt":0,"league":"ブロンズ","step":0,"win":0,"lose":0,"streak":0,"best":0,"cup":{"day":0,"won":0,"out":false},"title":[],"bet":[],"last":""} from results confirmed at the arena (ティナ). G/XP go to abyss_state, not here.
+- 階級戦 win: win+1, step+1, pt+=its P; beating the league's last fight (ブロンズ3/シルバー4/ゴールド5) adds the clear P, step 0, league→next (…→ゴールド→王者; ゴールド adds title 闘技場王者). Loss: lose+1.
+- 勝ち抜き戦 win: streak+1, pt+=5×streak, best=max. Quit or loss: streak 0 (loss: lose+1).
+- 模擬戦: pt+10 win / +5 loss.
+- 大会: entry sets cup {day:game day,won:0,out:false}; win won+1; loss out true; add prize P; champion adds title レムリア杯優勝.
+- Bet placed: append {"m":no,"on":name,"g":G,"x":odds}; remove when that match ends. Exchange: subtract P.
+- last: one short Japanese line per result, starting 勝ち/負け/引き分け/終了/優勝/制覇/的中/外れ (e.g. "勝ち：剣闘士ガルド（階級戦）").
+Maintain {{var_battle}} as a JSON STRING {"active":false,"from":"","mode":"","kind":"","foe":""}: when the player's fight begins set active true, from 闘技場, mode キャラ戦 or 魔物戦, kind, foe; when it is settled set active false. Watching is not fighting.
+Talk, browsing or plans change nothing. If unclear, keep values.
