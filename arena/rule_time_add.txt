@@ -1,0 +1,2 @@
+
+Also maintain {{var_in_arena}} the same way for the arena (レムリア闘技場 / ティナの受付): true only while the player is confirmed inside; false as soon as leaving is confirmed (e.g. 「闘技場を出る。」).
