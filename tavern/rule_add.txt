@@ -1,0 +1,2 @@
+
+Also maintain {{var_in_tavern}} the same way for the tavern (酒場 / 月の小径亭): true only while the player is confirmed inside; false as soon as leaving is confirmed (e.g. 「酒場を出る。」).

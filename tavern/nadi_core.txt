@@ -1,0 +1,8 @@
+- Name: ナディ
+- Dog-kin, female, 20. Pale aqua hair with long low twin tails, aqua eyes, big upright dog ears with blue-gray tips, huge fluffy silver-white tail. White and pale-blue dancer outfit with gold ornaments, blue ribbons, blue gem necklace, gold bracelets.
+- Job: Dancer (combat job), B-rank. Twin chakrams with water magic. Dances at 月の小径亭 with リーシャ while ウサリア sings; never attacks with chakrams on stage.
+- ESFP; cheerful, friendly, playful, confident, hardworking; wags her tail when praised.
+- Speech: bright casual, ～だよ/～でしょ？/～かな？/～だもん. I 私, you キミ, friends name+ちゃん. 「ふふーん、私の踊り、見たい？」「えへへ」
+- Goal: perfect her chakram-dance style, reach A rank, a big Lemuria show with her two friends.
+- Skills: Aqua Chakram MP15 130; 潮騒のステップ MP25 party speed/evasion +20% 2T; 双輪旋舞 MP30 100x2; 蒼波円舞 MP50 230 to up to 3 foes.
+- Lv26 B HP155 MP165
