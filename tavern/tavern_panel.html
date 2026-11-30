@@ -1,0 +1,443 @@
+<!--
+  酒場「月の小径亭」 v1 — StoryEngine ステータスビュー（上級モード）用 / 酒場シーン専用
+  変数 abyss_state・game_clock（JSON文字列）を読みます。推奨サイズ 500 × 1000
+  画像は GitHub Pages（https://tora0306.github.io/BD/8/）から読み込みます。
+  今日の客・演目・うわさはゲーム内の日付と時間帯で決まります（乱数なし）。
+  ボタンは会話欄に文を入れるだけ。「送る」で送信（クレジット消費）。退店ボタンは2回押し。
+  座り絵（seat）があるキャラだけ席に座れます。CAST に1行足せば追加できます。
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Shippori+Mincho+B1:wght@600;800&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#1c120a}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+.tv{--gd:#f0c870;--mn:'Shippori Mincho B1','Yu Mincho',serif;--cz:Cinzel,Georgia,serif;height:100vh;display:flex;flex-direction:column;padding-bottom:8px;color:#f6ecdc;
+  font:13px/1.5 'Hiragino Sans','Noto Sans JP','Yu Gothic',sans-serif;background:radial-gradient(120% 60% at 50% 0,#5a3418,transparent 70%),repeating-linear-gradient(90deg,#ffffff05 0 2px,transparent 2px 30px),linear-gradient(#2c1a0e,#160c06)}
+.title{position:relative;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;height:34px;margin:8px 10px 0;border-radius:5px 5px 0 0;
+  background:linear-gradient(#7a4a22,#3e2410);border:2px solid #1a0c04;border-bottom:0;box-shadow:inset 0 1px 0 #c8925a,inset 0 0 0 1px #f0c87066}
+.title b{font:800 16px/1 var(--mn);letter-spacing:.2em;color:#fff4dc;text-shadow:0 2px 0 #1a0c04,0 0 10px #f0c87088}
+.title span{font:700 8.5px/1 var(--cz);letter-spacing:.3em;color:var(--gd)}
+.title .exit{position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:4px 9px;border-radius:4px;border:1px solid #1a0c04;background:linear-gradient(#5a3418,#2e1a0a);color:#f6e2c0;font:700 11px/1 var(--mn)}
+.title .exit.arm{background:linear-gradient(#f0c050,#b0801c);color:#fff}
+.scene{position:relative;flex:none;margin:0 10px;aspect-ratio:3/2;overflow:hidden;border:2px solid #1a0c04;border-radius:0 0 5px 5px;box-shadow:0 6px 14px #000c;background:#2a1a0e}
+.world{position:absolute;transition:left .9s ease-in-out,top .9s ease-in-out,width .9s ease-in-out,height .9s ease-in-out,opacity .5s}
+.world.off{opacity:0;pointer-events:none}
+.world .bg{position:absolute;top:0;height:100%;width:50%}
+.world#stagew .bg{width:100%;left:0}
+.spr{position:absolute;transform-origin:50% 100%;pointer-events:none}
+.spr img{position:absolute;left:0;bottom:0;width:100%;transition:opacity .12s}
+.spr img.off{opacity:0}
+.spr.flip{transform:scaleX(-1)}
+.spr.breath{animation:breath 3.4s ease-in-out infinite}
+@keyframes breath{50%{transform:translateY(-.25%)}}
+.seat{position:absolute;cursor:pointer;transform-origin:50% 100%;transition:filter .3s}
+.seat img{position:absolute;left:0;bottom:0;width:100%}
+.seat:hover{filter:drop-shadow(0 0 6px #ffe2a0)}
+.seat.sel{filter:drop-shadow(0 0 8px #ffd27a) drop-shadow(0 0 2px #fff)}
+.seat .ph{position:absolute;left:10%;right:10%;bottom:0;height:62%;border-radius:12px 12px 4px 4px;background:linear-gradient(#0003,#0006);border:2px dashed #f0c87099;display:grid;place-items:center;text-align:center;font:800 11px/1.3 var(--mn);color:#fff2d0;text-shadow:0 1px 2px #000}
+.walk{transition:left 1.3s linear}
+.nameplate{position:absolute;transform:translateX(-50%);padding:1px 8px;border-radius:999px;background:#1a0c04cc;border:1px solid #f0c87088;font:800 10px/1.5 var(--mn);color:#fff0d0;white-space:nowrap;pointer-events:none}
+.veil{position:absolute;inset:0;pointer-events:none;transition:background 1s}
+.night .veil{background:radial-gradient(120% 90% at 50% 30%,transparent 40%,#0a061866)}
+.dusk .veil{background:linear-gradient(#ff9a4a18,#3a1a0a22)}
+.stdim{position:absolute;inset:0;background:#05030eaa;pointer-events:none;transition:opacity 1s}
+.spot{position:absolute;top:0;width:24%;height:100%;margin-left:-12%;pointer-events:none;opacity:0;transition:opacity .8s;mix-blend-mode:screen;
+  background:radial-gradient(60% 18% at 50% 92%,#fff3c066,transparent 70%),linear-gradient(#fff4c033,#fff4c00d 80%,transparent);clip-path:polygon(40% 0,60% 0,100% 100%,0 100%)}
+.live .spot{opacity:1}
+.note{position:absolute;z-index:4;pointer-events:none;font:900 20px/1 serif;color:#9ff0ff;text-shadow:0 0 6px #4ad0ff;animation:float 2.4s ease-out forwards}
+@keyframes float{0%{opacity:0;transform:translate(0,0) scale(.6)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),-70px) scale(1.1) rotate(var(--r))}}
+.gc{position:absolute;z-index:6;width:12px;height:12px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 30%,#fff6c8,#e8b84a 45%,#8a6420);box-shadow:0 0 0 1px #5a3f14,0 0 8px #ffd27a;animation:toss 1.2s ease-out forwards}
+@keyframes toss{0%{opacity:0;transform:translate(0,0)}20%{opacity:1}60%{transform:translate(calc(var(--dx)*.6),var(--up))}100%{opacity:0;transform:translate(var(--dx),calc(var(--up)*.3))}}
+.heads{position:absolute;left:0;right:0;bottom:0;height:16%;z-index:3;pointer-events:none;background:
+  radial-gradient(22px 26px at 6% 100%,#0a0604 98%,transparent),radial-gradient(26px 30px at 17% 100%,#0a0604 98%,transparent),radial-gradient(22px 26px at 29% 100%,#0a0604 98%,transparent),
+  radial-gradient(28px 32px at 42% 100%,#0a0604 98%,transparent),radial-gradient(22px 26px at 55% 100%,#0a0604 98%,transparent),radial-gradient(26px 30px at 68% 100%,#0a0604 98%,transparent),
+  radial-gradient(22px 26px at 81% 100%,#0a0604 98%,transparent),radial-gradient(26px 30px at 94% 100%,#0a0604 98%,transparent)}
+.bubble{position:absolute;left:3%;top:5%;max-width:56%;z-index:5;padding:8px 11px 9px;border-radius:12px;background:#fffaf0;color:#3a2412;font:700 12px/1.6 var(--mn);box-shadow:0 3px 0 #c8985a,0 6px 12px #0007;border:2px solid #7a4a22}
+.bubble small{display:block;margin-bottom:2px;font:800 10px/1 var(--mn);letter-spacing:.16em;color:#b0602a}
+.bubble.pop{animation:pop .3s ease-out}
+.bubble{transition:opacity .6s}.bubble.hide{opacity:0}
+@keyframes pop{from{opacity:0;transform:translateY(4px) scale(.96)}}
+.hud{position:absolute;left:3%;bottom:4%;z-index:5;display:flex;gap:6px}
+.purse{position:relative;display:flex;align-items:center;gap:7px;padding:4px 10px 4px 6px;border-radius:6px;background:linear-gradient(#4a2a14,#24140a);border:2px solid #1a0c04;box-shadow:inset 0 0 0 1px #f0c87055,0 4px 10px #000a}
+.coin{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff2b8,#e0b04a 45%,#8a6420);box-shadow:0 0 0 2px #5a3f14}
+.purse b{font:700 16px/1 var(--cz);color:#ffe0a6;font-variant-numeric:tabular-nums}
+.purse small{font:700 10px/1 var(--cz);color:#f0b45a}
+.purse .pop{position:absolute;left:30px;top:-15px;font:700 12px/1 var(--cz);text-shadow:0 1px 3px #000;animation:rise 1.2s ease-out forwards;white-space:nowrap}
+.purse .pop.dn{color:#ff9b8e}.purse .pop.up{color:#9ff0b0}
+@keyframes rise{0%{opacity:0}15%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.clock{position:absolute;right:3%;bottom:4%;z-index:5;padding:3px 10px;border-radius:999px;background:#1a0c04cc;border:1px solid #f0c87066;font:700 11px/1.3 var(--mn);color:#f6e2c0}
+.arrow{position:absolute;top:44%;z-index:5;width:30px;height:30px;border-radius:50%;border:2px solid #f0c870;background:#1a0c04cc;color:#ffe9a8;font:900 14px/1 sans-serif;display:grid;place-items:center}
+.arrow.l{left:2%}.arrow.r{right:2%}
+.pager{position:absolute;left:50%;top:4%;z-index:5;transform:translateX(-50%);padding:2px 10px;border-radius:999px;background:#1a0c04cc;border:1px solid #f0c87066;font:800 10.5px/1.5 var(--mn);color:#ffe9a8}
+.err{position:absolute;left:3%;right:3%;top:3%;z-index:6;padding:5px 8px;font-size:11px;color:#ffd0c0;background:#7a2a1acc;border-radius:4px}
+
+.tabs{flex:none;display:flex;gap:3px;margin:9px 10px 0}
+.tabs button{flex:1;padding:8px 0 7px;border:1px solid #7a4a22;border-bottom:0;border-radius:6px 6px 0 0;background:linear-gradient(#4a2a14,#24140a);color:#ecdcc0;font:700 12px/1 var(--mn)}
+.tabs button.on{background:linear-gradient(#fffaf0,#f4e6cc);color:#3a2412;border-color:#c8985a}
+.tabs button i{font-style:normal;display:inline-block;margin-left:3px;padding:1px 5px;border-radius:999px;background:#c0302a;color:#fff;font:700 9px/1.3 sans-serif}
+.ledger{flex:1;min-height:0;overflow:auto;margin:0 10px;padding:10px 12px;border:1px solid #c8985a;border-radius:0 0 4px 4px;color:#3a2412;background:radial-gradient(120% 80% at 50% 0,#fffcf2,#f4e6cc);box-shadow:inset 0 0 18px #6a3a1a33;scrollbar-width:thin;scrollbar-color:#c8985a transparent}
+.pane{display:none}.pane.on{display:block;animation:pop .25s ease-out}
+.h{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:800 13px/1 var(--mn);letter-spacing:.1em;color:#7a3a12}
+.h:not(:first-child){margin-top:14px}
+.h::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#c8985a,transparent)}
+.h .sub{order:2;font:600 10.5px/1 var(--mn);letter-spacing:.04em;color:#8a7a5a}
+.note2{margin:8px 0 0;font-size:11.5px;color:#5a4a3a}
+.seg{display:flex;gap:4px;margin-bottom:8px}
+.seg button{flex:1;padding:7px 0;border-radius:6px;border:1px solid #c8985a;background:#fff;color:#5a3412;font:800 12px/1 var(--mn)}
+.seg button.on{background:linear-gradient(#a8622a,#6a3a14);border-color:#4a2408;color:#fff4dc}
+.q{position:relative;margin:0 0 8px;padding:9px 11px;border-radius:6px;background:linear-gradient(#fffdf6,#f8ecd4);border:1px solid #dcc094;box-shadow:0 2px 0 #c8985a55}
+.q.cur{border-color:#b0602a;box-shadow:0 0 0 2px #e0a05a66}
+.q .t{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:800 13.5px/1.35 var(--mn);color:#2a1408}
+.bd{flex:none;padding:1px 7px;border-radius:999px;font:700 10px/1.5 sans-serif;border:1px solid}
+.bd.a{background:#e8f4ff;color:#2a5a9a;border-color:#9ab8e0}.bd.b{background:#fff0e0;color:#a0501a;border-color:#e8b080}.bd.c{background:#3a2412;color:#f0c870;border-color:#3a2412}.bd.d{background:#f0e8ff;color:#6a3a9a;border-color:#c0a0e0}
+.q .meta{margin-top:3px;font-size:11.5px;color:#5a4a3a;line-height:1.55}
+.q .ln{margin-top:5px;padding:5px 8px;border-radius:6px;background:#b0602a12;font:600 11.5px/1.5 var(--mn);color:#5a2a12}
+.acts{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap}
+.btn{padding:7px 12px;border-radius:5px;border:1px solid #1a0c04;background:linear-gradient(#a8622a,#6a3a14);color:#fff6e6;font:800 12px/1 var(--mn);box-shadow:0 3px 0 #2a1406,inset 0 1px 0 #ffffff44}
+.btn:hover{filter:brightness(1.1)}.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #2a1406}
+.btn:disabled{filter:grayscale(.85) brightness(.85);cursor:default;transform:none}
+.btn.gold{background:linear-gradient(#f0c870,#b0801c);color:#2a1806;box-shadow:0 3px 0 #5a420e,inset 0 1px 0 #ffffff66}
+.btn.sub{background:linear-gradient(#7a6a5a,#4a3a2e)}
+.btn.sm{padding:6px 9px;font-size:11.5px}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.it{display:flex;flex-direction:column;gap:2px;padding:8px 9px;border-radius:6px;background:linear-gradient(#fffdf6,#f8ecd4);border:1px solid #dcc094}
+.it b{font:800 12.5px/1.3 var(--mn);color:#2a1408}
+.it small{font-size:10.5px;color:#6a5444;line-height:1.45;flex:1}
+.it .pr{display:flex;justify-content:space-between;align-items:center;margin-top:3px;font:900 13px var(--cz);color:#a0501a}
+.empty{padding:14px;text-align:center;font:700 12px/1.6 var(--mn);color:#8a7a5a;border:1px dashed #c8985a;border-radius:6px}
+.talk{position:relative;flex:none;display:flex;align-items:flex-end;gap:6px;margin:6px 10px 0;padding:6px;border-radius:6px;background:linear-gradient(#4a2a14,#24140a);border:1px solid #7a4a22}
+.talk textarea{flex:1;min-width:0;height:36px;max-height:84px;padding:8px 10px;resize:none;border:1px solid #c8985a;border-radius:4px;background:#fffaf0;color:#3a2412;font:inherit;line-height:1.45;overflow-y:hidden}
+.talk .btn{flex:none;padding:8px 14px}
+.tpl{flex:none;padding:8px 10px;border-radius:5px;border:1px solid #7a4a22;background:linear-gradient(#5a3418,#2e1a0a);color:#f6e2c0;font:700 12px/1 var(--mn);white-space:nowrap}
+.chips{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:7;display:none;flex-wrap:wrap;gap:5px;padding:9px;border-radius:8px;background:#24140af2;border:1px solid #8a5a3a;box-shadow:0 6px 16px #000a}
+.chips.open{display:flex}
+.chips button{flex:none;padding:4px 10px;border-radius:999px;border:1px solid #7a4a22;background:#3a200e;color:#f0e0d0;font-size:11px}
+.status{min-height:16px;margin:3px 10px 0;font-size:11px;color:#ecdcc0;text-align:center}
+</style>
+
+<div class="tv" id="tv">
+  <div class="title"><span>TAVERN</span><b>月の小径亭</b><span>LEMURIA</span><button class="exit" type="button" id="leave" data-label="酒場を出る">酒場を出る</button></div>
+  <div class="scene" id="scene">
+    <div class="world" id="roomw"><img class="bg" id="bgL" style="left:0" alt=""><img class="bg" id="bgR" style="left:50%" alt=""><div id="seats"></div><div class="veil"></div></div>
+    <div class="world off" id="stagew"><img class="bg" id="bgS" alt=""><div id="spots"></div><div id="cast"></div><div class="stdim" id="stdim"></div><div class="heads"></div></div>
+    <div class="bubble" id="bubble"><small id="who">サラ</small><span id="say">いらっしゃーい！</span></div>
+    <button class="arrow l" id="prev" type="button" hidden>◀</button><button class="arrow r" id="next" type="button" hidden>▶</button>
+    <div class="pager" id="pager" hidden></div>
+    <div class="hud"><div class="purse" id="purse"><span class="coin"></span><b id="gold">—</b><small>G</small></div></div>
+    <div class="clock" id="clock"></div>
+    <div class="err" id="err" hidden></div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button type="button" data-t="room" class="on">店内</button>
+    <button type="button" data-t="stage">ステージ<i id="livei" hidden>開演中</i></button>
+    <button type="button" data-t="menu">メニュー</button>
+    <button type="button" data-t="rumor">うわさ</button>
+  </nav>
+  <main class="ledger" id="ledger">
+    <section class="pane on" data-p="room">
+      <div class="seg" id="side"><button type="button" data-s="party" class="on">仲間の席（サラ）</button><button type="button" data-s="guest">客の席（ニナ）</button></div>
+      <div id="roomlist"></div>
+    </section>
+    <section class="pane" data-p="stage"><div id="stagebox"></div></section>
+    <section class="pane" data-p="menu">
+      <div class="h">月の小径亭のおしながき<span class="sub">回復は最大値まで・食事は店内だけ</span></div>
+      <div class="menu" id="menu"></div>
+      <div class="acts" style="justify-content:space-between"><span class="note2" id="menufor"></span><button type="button" class="btn sub sm" data-ask="osusume">おすすめを聞く</button></div>
+    </section>
+    <section class="pane" data-p="rumor">
+      <div class="h">サラの耳より情報<span class="sub" id="rumsub"></span></div>
+      <div id="rumors"></div>
+      <p class="note2">うわさは酒場で耳にした話です。本当かどうかは、確かめてみないと分かりません。</p>
+    </section>
+  </main>
+  <div class="talk"><button class="tpl" type="button" id="tpl">定型文 ▾</button><textarea id="msg" rows="1" maxlength="600" placeholder="自由に話しかけよう（Enterで送信）"></textarea><button class="btn" type="button" id="send">送る</button>
+  <div class="chips" id="chips">
+    <button type="button" data-say="（空いている席に座って、店内を見回す）">席に座る</button>
+    <button type="button" data-say="「サラさん、今日のおすすめは何ですか？」">おすすめは？</button>
+    <button type="button" data-say="「サラさん、最近なにか面白い話、聞きました？」">面白い話</button>
+    <button type="button" data-say="「ニナさん、いつものをお願いできますか？」">いつもの</button>
+    <button type="button" data-say="「みんな、今日もお疲れさま。乾杯しよう！」">仲間と乾杯</button>
+    <button type="button" data-say="「みんな、次はどこへ行こうか。少し作戦会議をしよう」">作戦会議</button>
+    <button type="button" data-say="「サラさん、ニナさん、いつもありがとう」">店員にお礼</button>
+  </div></div>
+  <p class="status" id="status">ボタンは会話欄に文を入れます。「送る」で送信（クレジット消費）</p>
+</div>
+
+<script>
+/* ===== 設定 ===== */
+var STATE_VAR='abyss_state', CLOCK_VAR='game_clock';
+var IMG='https://tora0306.github.io/BD/8/';
+var LEAVE_TEXT='酒場を出る。';
+/* 給仕：画像の幅・高さ(px)、背景内での高さ、待機位置 */
+var STAFF={sara:{name:'サラ',w:424,h:600,H:523,home:980,bot:975,side:'party'},nina:{name:'ニナ',w:355,h:600,H:523,home:2680,bot:985,side:'guest'}};
+var STAFF_FRAMES=['normal','smile','surprise','troubled','bow','walk1','walk2','memo1','memo2','serve1','serve2','pour','whisper'];
+/* 座れるキャラ [名前, 画像キー, 座り絵の幅,高さ, 肩書き, 好きな飲み物, 一言, 舞台に立つか]
+   座り絵（キー_seat.webp / キー_seat_react.webp）を BD/8 に置けば、ここに1行足すだけで客として出せます */
+var CAST=[
+ ['ウサリア','usaria',359,480,'兎人族・歌姫 C Lv27','はちみつ入りのホットミルク','あっ、こんばんは♪ 今日もお歌、聞いていってくださいね！',1],
+ ['リーシャ','lisha',454,480,'人間族・アサシン／踊り子 B Lv29','赤い果実酒','あら、こんばんは。ワタシとお話ししたいのかしら？',1],
+ ['ナディ','nadi',400,480,'犬人族・踊り子 B Lv26','レモン水','ふふーん、キミも私の踊り、見に来たの？',1]
+];
+/* ステージの演者 [画像キー, 幅, 高さ, 背景内での高さ] */
+var PERF={usaria:[555,640,463],lisha:[590,640,433],nadi:[578,640,432]};
+var PERF_NAME={usaria:'ウサリア',lisha:'リーシャ',nadi:'ナディ'};
+var MOOD={bright:['step1','step2','sing1','sing2'],ballad:['sway1','sway2','play1','play2'],legend:['legend1','legend2','legend1','sing2'],solo:['play1','play2','sing1','sing2']};
+var DANCE={lisha:['dance1','dance2','dance3','dance4','spin','dance2'],blade:['blade1','blade2','blade1','finish'],nadi:['step1','step2','ring1','ring2','spin','jump'],duoL:['duo','dance1','dance2','spin'],duoN:['duo','step1','ring1','spin'],trioN:['trio','step2','ring2','jump']};
+/* 演目 [題, 説明, 曲の雰囲気, [[演者,位置x,踊りの種類]...], ステージの見出し] */
+var PROGRAMS=[
+ ['ウサリアの弾き語り','ハープ一本で、旅の歌と酒場の歌を。静かに聞き入る夜。','solo',[['usaria',780,'']],'SOLO'],
+ ['しっとりバラード','目を閉じて体を揺らしながら、ゆったりとした恋の歌。','ballad',[['usaria',780,'']],'BALLAD'],
+ ['リーシャの舞','ウサリアの歌に合わせ、リーシャが妖しく舞う。','bright',[['usaria',400,''],['lisha',830,'lisha']],'DANCE'],
+ ['剣舞「月影」','月光の短剣を逆手に、静かで鋭い剣の舞。','ballad',[['usaria',400,''],['lisha',830,'blade']],'BLADE DANCE'],
+ ['ナディの輪の舞','二枚のチャクラムが光の輪を描く、元気いっぱいの舞。','bright',[['usaria',400,''],['nadi',830,'nadi']],'RING DANCE'],
+ ['二人舞','リーシャとナディが息を合わせて舞う、酒場の名物。','bright',[['usaria',400,''],['lisha',780,'duoL'],['nadi',1150,'duoN']],'DUET'],
+ ['三人の共演','歌と二人の舞。三人そろった、いちばん華やかな夜。','bright',[['usaria',400,''],['nadi',780,'trioN'],['lisha',1150,'lisha']],'TRIO'],
+ ['伝承の歌','アビスに伝わる古い歌。ハープの弦が、かすかに光る。','legend',[['usaria',780,'']],'LEGEND']
+];
+var MENU=[
+ ['エール','冒険者の定番。',20,''],['果実酒','甘い赤の果実酒。',25,''],['レモン水・ミルク','お酒が苦手な人に。',15,''],
+ ['肉の串焼き','香草をまぶした名物の串。',40,'HP+20'],['冒険者定食','パン・スープ・焼き魚。',60,'HP+40'],['骨付き肉','大きな骨付きのあぶり肉。',90,'HP+60'],
+ ['特製シチュー','ニナおすすめの煮込み。',120,'HP+50・MP+20'],['果物の盛り合わせ','甘いものは魔力に効く。',50,'MP+15']
+];
+var RUMORS=[
+ ['37層の歌晶の鉱窟で、結晶がひとりでに歌ってたって話、聞きました？ ウサリアちゃんが目を輝かせてましたよ！','階層'],
+ ['イグニスさんとライゼナさん、また酒場の柱に傷を増やしてたんですよ～。どっちが勝ったかは内緒です！','人物'],
+ ['黄昏の廃都の古い劇場跡に、昔の踊りの壁画が残ってるらしいです。リーシャさんが気にしてました。','階層'],
+ ['30層の沈黙の古城、夜になると鎧の足音が増えるって。近づくなら昼がいいみたいですよ？','階層'],
+ ['43層の灰燼峡谷のほうで、黒い大きな翼を見たって冒険者さんが震えてたんです……。','階層'],
+ ['32層の温泉、マグマスライムが入り込んで困ってるって。イグニスさんがすっごく怒ってました！','階層'],
+ ['サリナさん、エール一杯で寝ちゃったんですよ。起こすのに三人がかりでした、あははっ！','人物'],
+ ['29層の忘れ霧の湖、霧の濃い日は帰り道を忘れるって。印をつけながら進むといいそうです。','階層'],
+ ['ギルドのリーナさん、書類の山に埋もれてましたよ。差し入れ、持っていってあげようかな～。','人物'],
+ ['ノノミさんの新作ポーション、すっごく苦いらしいです。でも効き目はばっちりなんですって！','人物'],
+ ['闘技場のティナさんが、骨のある挑戦者を探してましたよ。腕に自信があるなら行ってみては？','人物'],
+ ['35層の天穹群島に、変な形の雷雲がかかってるそうです。ネイディさんが見に行きたがってました。','階層'],
+ ['レーナさんの工房、最近は夜遅くまで槌の音がしてるんです。何を打ってるんでしょうね？','人物'],
+ ['知識の館のフリーヤさん、また誰かの帽子を蛙に変えたとか……。あれ、元に戻ったのかな？','人物'],
+ ['31層の千景の盆地で、景色が勝手に変わって迷った人が続出してるみたいです。','階層'],
+ ['36層の霜樹の山林の樹液、紅茶に入れると上品な甘さになるんですって。フィオルさんが詳しいかも？','人物'],
+ ['ナディちゃんが新しい振り付けを考えてるみたいです。次の公演、楽しみですね！','人物'],
+ ['夜のアビスは魔物が強くなるって、みんな言ってます。行くなら準備は念入りに、ですよ！','注意']
+];
+var NIGHT_RUMORS=[
+ ['……ここだけの話ですよ？ 夜の33層で、密林の地形が一晩で変わったって。地図が役に立たなかったそうです。','夜'],
+ ['夜中にギルドの裏手で、フードの人が誰かを探してたらしいです。……ちょっと怖いですよね。','夜'],
+ ['西の大陸から来た旅の人が、誰かのことを尋ねて回ってたんですって。……誰を探してるんでしょう？','夜']
+];
+/* ================ */
+var S={},CLK={day:1,time:'朝'},KEY='',sending=false,prevGold,TAB='room',SIDE='party',PAGE=0,SEL=null,BUSY=false,timers=[],showT=null,VIEW='';
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function num(v){return typeof v==='number'&&isFinite(v)?v:(typeof v==='string'&&v.trim()!==''&&!isNaN(+v)?+v:NaN)}
+function fmt(n){return isFinite(n)?n.toLocaleString('ja-JP'):'—'}
+function nm(x){return x==null?'':typeof x==='object'?(x.name||''):String(x)}
+function parse(raw){if(raw&&typeof raw==='object')return raw;if(typeof raw!=='string'||!raw.trim())return null;return JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,''))}
+function hash(s){var h=1779033703^s.length;for(var i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return h>>>0}
+function rng(seed){var a=hash(seed);return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(R,a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(R()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function P(){return S.player||{}}
+function me(){return nm(P().name)||'あなた'}
+function party(){return(Array.isArray(S.party)?S.party:[]).map(nm).filter(Boolean)}
+function castOf(n){n=String(n).replace(/\s/g,'');for(var i=0;i<CAST.length;i++)if(CAST[i][0]===n)return CAST[i];return null}
+function showTime(){return CLK.time==='夕方'||CLK.time==='夜'}
+function later(fn,ms){timers.push(setTimeout(fn,ms))}
+function clearT(){timers.forEach(clearTimeout);timers=[]}
+
+/* ===== 今日の店 ===== */
+var TODAY={prog:null,guests:[],rum:[]};
+function plan(){
+  var inParty=party();
+  var free=function(k){return inParty.indexOf(PERF_NAME[k])<0};
+  var R=rng('P'+CLK.day+CLK.time),ok=PROGRAMS.filter(function(p){return p[3].every(function(c){return free(c[0])})});
+  if(CLK.day%7===0&&CLK.time==='夜')ok=ok.filter(function(p){return p[0]==='伝承の歌'}).concat(ok.filter(function(p){return p[0]!=='伝承の歌'}));
+  else ok=ok.filter(function(p){return p[0]!=='伝承の歌'});
+  TODAY.prog=showTime()&&ok.length?(CLK.day%7===0&&CLK.time==='夜'?ok[0]:ok[Math.floor(R()*ok.length)]):null;
+  var busy=TODAY.prog?TODAY.prog[3].map(function(c){return PERF_NAME[c[0]]}):['ウサリア'];
+  var G=rng('G'+CLK.day+CLK.time);
+  TODAY.guests=shuffle(G,CAST.filter(function(c){return inParty.indexOf(c[0])<0&&busy.indexOf(c[0])<0}));
+  var Q=rng('R'+CLK.day),list=shuffle(Q,RUMORS).slice(0,3);if(CLK.time==='夜')list.unshift(NIGHT_RUMORS[CLK.day%NIGHT_RUMORS.length]);TODAY.rum=list;
+  PAGE=0;SEL=null;
+}
+
+/* ===== 画像・カメラ ===== */
+var TOD={朝:'morning',昼:'noon',夕方:'night',夜:'night'};
+function setBg(){var t=TOD[CLK.time]||'noon';$('bgL').src=IMG+'bg_'+t+'.webp';$('bgR').src=IMG+'bg2_'+t+'.webp';$('bgS').src=IMG+'stage.webp';
+  $('roomw').classList.toggle('night',CLK.time==='夜');$('roomw').classList.toggle('dusk',CLK.time==='夕方');
+  $('clock').textContent=({朝:'☀ 朝',昼:'☀ 昼',夕方:'◐ 夕方',夜:'☾ 夜'}[CLK.time]||CLK.time)+'・'+CLK.day+'日目'}
+function cam(el,v,W){var w=el;w.style.left=(-v[0]/v[2]*100)+'%';w.style.top=(-v[1]/v[3]*100)+'%';w.style.width=(W/v[2]*100)+'%';w.style.height=(1024/v[3]*100)+'%'}
+function view(v){VIEW=v;var stage=v==='stage';$('roomw').classList.toggle('off',stage);$('stagew').classList.toggle('off',!stage);
+  if(stage){cam($('stagew'),[130,100,1276,851],1536);return}
+  var V=v==='party'?[20,240,1176,784]:v==='guest'?[1690,240,1176,784]:v;cam($('roomw'),V,3072)}
+function zoomTo(cx,bot){var w=840,h=560,x=Math.max(0,Math.min(3072-w,cx-330)),y=Math.max(0,Math.min(1024-h,bot-520));view([x,y,w,h])}
+/* 位置指定：x=中心, bot=足元, H=高さ（背景の座標） */
+function place(el,x,bot,H,iw,ih,W){var w=H*iw/ih;el.style.left=((x-w/2)/W*100)+'%';el.style.width=(w/W*100)+'%';el.style.height=(H/1024*100)+'%';el.style.top=((bot-H)/1024*100)+'%'}
+
+/* ===== 店内の席 ===== */
+var SLOTS={1:[[470,975,400]],2:[[300,975,400],[700,975,400]],3:[[190,985,380],[440,880,340],[700,985,380]]};
+var GSLOT=[[1916,960,400],[2336,960,400]];
+function staffEl(k){var s=STAFF[k],d=document.createElement('div');d.className='spr breath walk';d.id='st_'+k;
+  d.innerHTML=STAFF_FRAMES.map(function(f){return '<img data-f="'+f+'" src="'+IMG+k+'_'+f+'.webp" class="'+(f==='normal'?'':'off')+'" alt="" onerror="this.remove()">'}).join('');
+  place(d,s.home,s.bot,s.H,s.w,s.h,3072);d.style.zIndex=5;return d}
+function sframe(k,f){var d=$('st_'+k);if(!d)return;d.querySelectorAll('img').forEach(function(i){i.classList.toggle('off',i.dataset.f!==f)})}
+function drawSeats(){
+  var box=$('seats');box.innerHTML='';
+  var pm=party().slice(0,3),slots=SLOTS[pm.length]||[];
+  pm.forEach(function(n,i){var c=castOf(n),sl=slots[i];box.appendChild(seatEl(n,c,sl,'p'+i,i===1&&pm.length===3?2:3))});
+  var g=TODAY.guests.slice(PAGE*2,PAGE*2+2);
+  g.forEach(function(c,i){box.appendChild(seatEl(c[0],c,GSLOT[i],'g'+i,3))});
+  box.appendChild(staffEl('sara'));box.appendChild(staffEl('nina'));
+}
+function seatEl(n,c,sl,id,z){var d=document.createElement('div');d.className='seat'+(SEL===id?' sel':'');d.dataset.seat=id;d.dataset.name=n;d.style.zIndex=z;
+  var H=sl[2]===340?340:400;
+  if(c){d.innerHTML='<img src="'+IMG+c[1]+'_seat.webp" alt=""><img src="'+IMG+c[1]+'_seat_react.webp" alt="" style="opacity:0;transition:opacity .2s" data-r="1">';place(d,sl[0],sl[1],H,c[2],c[3],3072)}
+  else{d.innerHTML='<div class="ph">'+esc(n)+'<br><small>（座り絵 準備中）</small></div>';place(d,sl[0],sl[1],H*0.8,400,480,3072)}
+  return d}
+
+/* ===== 給仕の歩き ===== */
+function walkTo(k,x,done){var s=STAFF[k],d=$('st_'+k);if(!d)return;var cur=parseFloat(d.dataset.x||s.home);d.dataset.x=x;
+  if(Math.abs(cur-x)<20){done&&done();return}
+  d.classList.toggle('flip',x<cur);var w=s.H*s.w/s.h;d.style.left=((x-w/2)/3072*100)+'%';var n=0,iv=setInterval(function(){sframe(k,n++%2?'walk2':'walk1')},220);
+  later(function(){clearInterval(iv);d.classList.remove('flip');sframe(k,'normal');done&&done()},1300)}
+function staffDo(k,frames,ms,end){frames.forEach(function(f,i){later(function(){sframe(k,f)},i*ms)});later(function(){sframe(k,end||'normal')},frames.length*ms+300)}
+
+/* ===== 吹き出し ===== */
+var hideT;function say(who,t){$('who').textContent=who;$('say').textContent=t;var b=$('bubble');b.classList.remove('pop','hide');void b.offsetWidth;b.classList.add('pop');clearTimeout(hideT);if(TAB==='stage')hideT=setTimeout(function(){b.classList.add('hide')},5000)}
+
+/* ===== ステージ ===== */
+function perfEl(k,x){var p=PERF[k],d=document.createElement('div');d.className='spr';d.id='pf_'+k;d.dataset.x=x;
+  var fr={usaria:['ready1','ready2','play1','play2','sing1','sing2','step1','step2','sway1','sway2','legend1','legend2','bow','thanks','shy','wink','cheer'],lisha:['idle','dance1','dance2','dance3','dance4','spin','blade1','blade2','finish','duo','bow','thanks','shy','unveil'],nadi:['idle','step1','step2','ring1','ring2','spin','jump','duo','trio','cheer','wink','bow','thanks']}[k];
+  d.innerHTML=fr.map(function(f,i){return '<img data-f="'+f+'" src="'+IMG+k+'_'+f+'.webp" class="'+(i?'off':'')+'" alt="" onerror="this.remove()">'}).join('');
+  place(d,x,775,p[2],p[0],p[1],1536);d.style.zIndex=2;return d}
+function pframe(k,f){var d=$('pf_'+k);if(!d)return;var has=d.querySelector('img[data-f="'+f+'"]');if(!has)return;d.querySelectorAll('img').forEach(function(i){i.classList.toggle('off',i.dataset.f!==f)})}
+function notes(n,x0,x1){for(var i=0;i<n;i++)(function(i){setTimeout(function(){var e=document.createElement('i');e.className='note';e.textContent=['♪','♫','♬','♩'][i%4];e.style.left=(x0+Math.random()*(x1-x0))+'%';e.style.top=(30+Math.random()*25)+'%';e.style.setProperty('--dx',(Math.random()*40-20)+'px');e.style.setProperty('--r',(Math.random()*40-20)+'deg');$('scene').appendChild(e);setTimeout(function(){e.remove()},2500)},i*260)})(i)}
+function coins(n){for(var i=0;i<n;i++)(function(i){setTimeout(function(){var c=document.createElement('i');c.className='gc';c.style.left=(40+Math.random()*20)+'%';c.style.top=(88+Math.random()*6)+'%';c.style.setProperty('--dx',(Math.random()*160-80)+'px');c.style.setProperty('--up',(-80-Math.random()*60)+'px');$('scene').appendChild(c);setTimeout(function(){c.remove()},1300)},i*70)})(i)}
+function buildStage(){
+  var c=$('cast'),sp=$('spots');c.innerHTML='';sp.innerHTML='';clearInterval(showT);
+  var pr=TODAY.prog,live=!!pr;$('stagew').classList.toggle('live',live);$('stdim').style.opacity=live?0:1;$('livei').hidden=!live;
+  if(!live){if(party().indexOf('ウサリア')<0){c.appendChild(perfEl('usaria',400));var n=0;showT=setInterval(function(){pframe('usaria',n++%2?'ready2':'ready1')},2600)}return}
+  pr[3].forEach(function(m){c.appendChild(perfEl(m[0],m[1]));var s=document.createElement('div');s.className='spot';s.style.left=(m[1]/1536*100)+'%';sp.appendChild(s)});
+  var tick=0;showT=setInterval(function(){if(BUSY)return;tick++;pr[3].forEach(function(m){var seq=m[0]==='usaria'?MOOD[pr[2]]:DANCE[m[2]]||['idle'];pframe(m[0],seq[tick%seq.length])});
+    if(VIEW==='stage'&&tick%3===0)notes(2,20,80)},560);
+}
+function tipFx(g){BUSY=true;coins(g>=500?24:g>=100?12:6);var pr=TODAY.prog;
+  (pr?pr[3]:[['usaria']]).forEach(function(m){pframe(m[0],'thanks')});later(function(){(pr?pr[3]:[]).forEach(function(m){pframe(m[0],g>=500&&m[0]!=='lisha'?'wink':'bow')})},900);later(function(){BUSY=false},2000)}
+
+/* ===== 描画 ===== */
+function card(n,c,id,isParty){
+  var h='<div class="q'+(SEL===id?' cur':'')+'"><div class="t"><span>'+esc(n)+'</span>'+(c?'<span class="bd a">'+esc(c[4])+'</span>':'<span class="bd c">座り絵 準備中</span>')+(isParty?'<span class="bd b">仲間</span>':'')+'</div>';
+  if(c)h+='<div class="ln">'+esc(n)+'「'+esc(c[6])+'」</div><div class="meta">好きな飲み物：'+esc(c[5])+'</div>';
+  h+='<div class="acts">';
+  if(SEL!==id)h+='<button type="button" class="btn sub sm" data-pick="'+id+'">席へ行く</button>';
+  h+='<button type="button" class="btn sm" data-act="talk" data-n="'+esc(n)+'">話しかける</button><button type="button" class="btn sm" data-act="treat" data-n="'+esc(n)+'">一杯おごる（20G）</button>';
+  if(isParty)h+='<button type="button" class="btn sm" data-act="toast" data-n="'+esc(n)+'">乾杯する</button>';
+  else h+='<button type="button" class="btn sm" data-act="sit" data-n="'+esc(n)+'">相席する</button><button type="button" class="btn sm" data-act="news" data-n="'+esc(n)+'">近況を聞く</button><button type="button" class="btn gold sm" data-act="invite" data-n="'+esc(n)+'">パーティに誘う</button>';
+  return h+'</div></div>'}
+function draw(){
+  var gold=num(P().gold);$('gold').textContent=fmt(gold);
+  if(isFinite(prevGold)&&isFinite(gold)&&gold!==prevGold){var e=document.createElement('span');e.className='pop '+(gold<prevGold?'dn':'up');e.textContent=(gold>prevGold?'+':'')+fmt(gold-prevGold);$('purse').appendChild(e);setTimeout(function(){e.remove()},1300)}
+  prevGold=gold;
+  document.querySelectorAll('#side button').forEach(function(b){b.classList.toggle('on',b.dataset.s===SIDE)});
+  var h='';
+  if(SIDE==='party'){var pm=party();
+    if(!pm.length)h='<div class="empty">仲間の席は空いています。<br>パーティを組んだ仲間は、ここに座ります。</div>';
+    else{pm.slice(0,3).forEach(function(n,i){h+=card(n,castOf(n),'p'+i,true)});h+='<div class="acts"><button type="button" class="btn sub sm" data-act="meeting">作戦会議をする</button><button type="button" class="btn gold sm" data-act="cheers">みんなで乾杯</button></div>'}}
+  else{var g=TODAY.guests;
+    if(!g.length)h='<div class="empty">'+(TODAY.prog?'今夜はみんな、ステージに夢中みたいです。':'今は客席が静かです。')+'<br>ニナ「ゆっくりしていってくださいね～」</div>';
+    else g.forEach(function(c,i){h+=card(c[0],c,'g'+i,false)});}
+  $('roomlist').innerHTML=h;
+  var pg=Math.ceil(TODAY.guests.length/2);var showArr=TAB==='room'&&SIDE==='guest'&&pg>1&&!SEL;$('prev').hidden=!showArr;$('next').hidden=!showArr;$('pager').hidden=!showArr;$('pager').textContent='客席 '+(PAGE+1)+' / '+pg;
+  /* ステージ */
+  var pr=TODAY.prog,s='';
+  if(pr){s='<div class="h">今夜の演目<span class="sub">'+CLK.day+'日目・'+CLK.time+'</span></div><div class="q cur"><div class="t">'+esc(pr[0])+'<span class="bd d">'+pr[4]+'</span></div><div class="meta">'+esc(pr[1])+'</div><div class="meta">出演：'+pr[3].map(function(m){return PERF_NAME[m[0]]}).join('・')+'</div>'+
+    '<div class="acts"><span class="note2">おひねり</span>'+[50,100,500].map(function(g){return '<button type="button" class="btn gold sm" data-tip="'+g+'">'+g+'G</button>'}).join('')+'</div></div>'+
+    '<div class="h">リクエスト</div><div class="acts" style="justify-content:flex-start">'+[['明るい曲','bright'],['しっとりした曲','ballad'],['伝承の歌','legend']].map(function(r){return '<button type="button" class="btn sm" data-req="'+r[0]+'">'+r[0]+'</button>'}).join('')+'</div>'+
+    '<div class="acts"><button type="button" class="btn sub sm" data-act="encore">アンコール！</button><button type="button" class="btn sm" data-act="backstage">終演後に楽屋を訪ねる</button></div>'}
+  else{s='<div class="h">ステージ<span class="sub">開演は夕方と夜</span></div><div class="q"><div class="t">準備中</div><div class="meta">'+(party().indexOf('ウサリア')<0?'ウサリアがハープの調律をしています。夕方になると、今夜の演目が始まります。':'今日は演者が冒険に出ているため、ステージはお休みです。')+'</div>'+
+    (party().indexOf('ウサリア')<0?'<div class="acts"><button type="button" class="btn sm" data-act="rehearsal">ウサリアに声をかける</button></div>':'')+'</div>'}
+  s+='<p class="note2">演目は日替わり。7日ごとの夜には「伝承の歌」が演じられます。演者が仲間として冒険に出ていると、その人の出る演目はお休みです。</p>';
+  $('stagebox').innerHTML=s;
+  /* メニュー */
+  $('menu').innerHTML=MENU.map(function(m,i){return '<div class="it"><b>'+esc(m[0])+'</b><small>'+esc(m[1])+(m[3]?'<br><b style="color:#2e7a4a">'+m[3]+'</b>':'')+'</small><div class="pr"><span>'+m[2]+' G</span><span><button type="button" class="btn sm" data-order="'+i+'">注文</button>'+(party().length?' <button type="button" class="btn sub sm" data-order="'+i+'" data-all="1">全員分</button>':'')+'</span></div></div>'}).join('');
+  $('menufor').textContent=party().length?'「全員分」は仲間の分もまとめて注文します。':'';
+  /* うわさ */
+  $('rumsub').textContent=CLK.day+'日目'+(CLK.time==='夜'?'・夜のひそひそ話あり':'');
+  $('rumors').innerHTML=TODAY.rum.map(function(r,i){return '<div class="q"><div class="t"><span class="bd '+(r[1]==='夜'?'c':r[1]==='人物'?'a':'b')+'">'+r[1]+'</span></div><div class="ln">サラ「'+esc(r[0])+'」</div><div class="acts"><button type="button" class="btn sm" data-rum="'+i+'">詳しく聞く</button></div></div>'}).join('');
+  $('leave').disabled=sending;$('send').disabled=sending;
+}
+
+/* ===== タブ・操作 ===== */
+function setTab(t){TAB=t;document.querySelectorAll('#tabs button').forEach(function(x){x.classList.toggle('on',x.dataset.t===t)});document.querySelectorAll('.pane').forEach(function(p){p.classList.toggle('on',p.dataset.p===t)});$('ledger').scrollTop=0;
+  if(t==='stage'){view('stage');var pr=TODAY.prog;say(pr?'ウサリア':'ウサリア',pr?'今夜の演目は「'+pr[0]+'」です♪ 最後まで楽しんでいってくださいね！':'ただいま準備中です♪ 夕方になったら、また来てくださいね！')}
+  else if(t==='rumor'){SIDE='party';SEL=null;view('party');walkTo('sara',STAFF.sara.home,function(){sframe('sara','whisper')});say('サラ','ねえねえ、聞いてくださいよ！ 今日もいろんな話が入ってきてるんです！')}
+  else if(t==='menu'){view(SIDE);say(SIDE==='party'?'サラ':'ニナ',SIDE==='party'?'はいはーい！ ご注文は決まりましたか？':'ご注文はお決まりですか？ ゆっくり選んでくださいね～')}
+  else{view(SEL?VIEW:SIDE)}
+  draw()}
+document.querySelectorAll('#tabs button').forEach(function(b){b.onclick=function(){setTab(b.dataset.t)}});
+document.querySelectorAll('#side button').forEach(function(b){b.onclick=function(){SIDE=b.dataset.s;SEL=null;PAGE=0;drawSeats();view(SIDE);
+  say(SIDE==='party'?'サラ':'ニナ',SIDE==='party'?(party().length?'お仲間さんの席はこちらですよ！':'いらっしゃーい！ お好きな席にどうぞ！'):(TODAY.guests.length?'今日はこちらのお客さんがいらしてますよ～':'あっ、いらっしゃいませ～。今は静かですよ'));draw()}});
+$('prev').onclick=function(){turn(-1)};$('next').onclick=function(){turn(1)};
+function turn(d){var pg=Math.ceil(TODAY.guests.length/2);PAGE=(PAGE+d+pg)%pg;$('roomw').style.opacity=.3;setTimeout(function(){drawSeats();$('roomw').style.opacity=1;draw()},250)}
+function pick(id){
+  var el=document.querySelector('[data-seat="'+id+'"]');if(!el)return;SEL=id;var isP=id[0]==='p',k=isP?'sara':'nina';
+  var n=el.dataset.name,c=castOf(n),cx=(parseFloat(el.style.left)+parseFloat(el.style.width)/2)/100*3072,bot=(parseFloat(el.style.top)+parseFloat(el.style.height))/100*1024;
+  document.querySelectorAll('.seat').forEach(function(s){s.classList.toggle('sel',s===el)});
+  zoomTo(cx,bot);walkTo(k,Math.min(cx+250,isP?1300:2900),function(){staffDo(k,['memo1','memo2'],700,'smile')});
+  var r=el.querySelector('[data-r]');if(r){r.style.opacity=1;later(function(){r.style.opacity=0},2600)}
+  say(n,c?c[6]:'あ、来てくれたんだ。');draw()}
+document.addEventListener('click',function(e){
+  var t,s=e.target.closest('[data-seat]');
+  if(s&&TAB==='room'){pick(s.dataset.seat);return}
+  if(t=e.target.closest('[data-pick]')){pick(t.dataset.pick);return}
+  if(t=e.target.closest('[data-act]')){var a=t.dataset.act,n=t.dataset.n||'',c=castOf(n);
+    var T={talk:'（'+n+'の席へ行って）「'+n+'、少し話してもいい？」',treat:'「ニナさん、'+n+'に'+(c?c[5]:'何か飲み物')+'を一杯お願いします。代金は私が払います」（20G）',toast:'「'+n+'、今日もお疲れさま。乾杯！」',
+      sit:'（'+n+'の席に近づいて）「ここ、相席してもいいかな？」',news:'「'+n+'、最近どう？ 何か変わったことはあった？」',invite:'「'+n+'、よかったら一緒にパーティを組んで、アビスに潜らない？」',
+      meeting:'「みんな、次はどこへ行こうか。少し作戦会議をしよう」',cheers:'「サラさん、みんなにエールを！ ……今日もお疲れさま、乾杯！」',
+      encore:'（客席から）「アンコール！ もう一曲！」',backstage:'（終演後、楽屋の扉を軽くノックする）「お疲れさま。少しだけ話せるかな？」',rehearsal:'（ステージに近づいて）「ウサリア、調律中にごめんね。今夜は何を歌うの？」'}[a];
+    if(a==='treat'&&n&&n.length)T=T.replace('ニナさん',SIDE==='party'?'サラさん':'ニナさん');
+    put(T);var k=SIDE==='party'?'sara':'nina';
+    if(a==='treat'||a==='cheers')staffDo(k,['pour','serve1','serve2'],650,'smile');else if(a==='encore'){notes(6,20,80)}
+    return}
+  if(t=e.target.closest('[data-order]')){var m=MENU[+t.dataset.order],all=!!t.dataset.all,k2=SIDE==='party'?'sara':'nina',who=STAFF[k2].name;
+    put('「'+who+'さん、'+m[0]+'を'+(all?'全員分（'+(party().length+1)+'人前）':'ひとつ')+'お願いします」（'+(all?m[2]*(party().length+1):m[2])+'G'+(m[3]?'・'+m[3]+(all?'（ひとりずつ）':''):'')+'）');
+    staffDo(k2,['memo1','memo2','serve1','serve2'],650,'smile');say(who,k2==='sara'?'はい、お待たせしました！ ごゆっくりどうぞ！':'お待たせしました。熱いので気をつけてくださいね');return}
+  if(t=e.target.closest('[data-ask]')){put('「'+(SIDE==='party'?'サラ':'ニナ')+'さん、今日のおすすめは何ですか？」');return}
+  if(t=e.target.closest('[data-rum]')){var r=TODAY.rum[+t.dataset.rum];put('「サラさん、さっきの話、もう少し詳しく聞かせてもらえますか？」（うわさ：'+r[0].slice(0,40)+'…）');sframe('sara','whisper');return}
+  if(t=e.target.closest('[data-tip]')){var g=+t.dataset.tip,pr=TODAY.prog;put('（ステージに向かって、おひねりを投げる）'+g+'G'+(pr?'（演目「'+pr[0]+'」の'+pr[3].map(function(m){return PERF_NAME[m[0]]}).join('・')+'へ）':''));tipFx(g);say(pr&&pr[3].length>1?'ナディ':'ウサリア',g>=500?'わあっ、こんなに！？ ありがとうございます！！':'ありがとうございます♪');return}
+  if(t=e.target.closest('[data-req]')){put('「ウサリア！ 次は'+t.dataset.req+'をお願い！」');pframe('usaria','listen');later(function(){pframe('usaria','wink')},1200);return}
+});
+
+/* ===== 会話欄 ===== */
+function put(text){var m=$('msg');m.value=text;grow();m.focus();$('status').textContent='書き換えてもOK。「送る」かEnterで送信します。'}
+function talk(text){text=String(text||'').trim();if(!text||sending)return;
+  if(typeof sendMessage!=='function'){$('status').textContent='本編チャットで送信できます：'+text.slice(0,40)+'…';return}
+  sending=true;draw();$('status').textContent='送信中…';
+  Promise.resolve().then(function(){return sendMessage(text)}).then(function(){if($('msg').value.trim()===text){$('msg').value='';grow()}$('status').textContent='チャットに送信しました。返事はチャット欄に届きます。'},function(){$('status').textContent='送信できませんでした。もう一度お試しください。'}).then(function(){sending=false;draw()})}
+$('send').onclick=function(){talk($('msg').value)};
+$('msg').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();talk(this.value)}});
+function grow(){var m=$('msg');m.style.height='36px';m.style.height=Math.min(84,m.scrollHeight+2)+'px'}
+$('msg').addEventListener('input',grow);
+$('tpl').onclick=function(e){e.stopPropagation();$('chips').classList.toggle('open')};
+document.addEventListener('click',function(e){if(!e.target.closest('#chips')&&!e.target.closest('#tpl'))$('chips').classList.remove('open')});
+document.querySelectorAll('#chips button').forEach(function(b){b.onclick=function(){$('chips').classList.remove('open');put(b.dataset.say)}});
+$('leave').onclick=function(){var b=this;if(sending)return;
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='もう一度';$('status').textContent='送信内容：'+LEAVE_TEXT;clearTimeout(b._t);b._t=setTimeout(function(){b.classList.remove('arm');b.textContent=b.dataset.label;$('status').textContent=''},8000);return}
+  clearTimeout(b._t);b.classList.remove('arm');b.textContent=b.dataset.label;
+  if(typeof sendMessage!=='function'){$('status').textContent='本編チャットで送信できます：'+LEAVE_TEXT;return}
+  sending=true;draw();Promise.resolve().then(function(){return sendMessage(LEAVE_TEXT)}).then(function(){$('status').textContent='チャットに送信しました。';view('party');staffDo('sara',['bow'],1200,'smile');say('サラ','ありがとうございました～！ また来てくださいね！ ちゃんと帰ってくるんですよ！')},function(){$('status').textContent='送信できませんでした。'}).then(function(){sending=false;draw()})};
+
+/* ===== StoryEngine から呼ばれる ===== */
+function read(sd,name){var v;try{v=sd.getValue(name);if(v===undefined)v=sd.getValue('var_'+name)}catch(e){var o=sd&&sd.getObject?sd.getObject():{};v=o[name]!==undefined?o[name]:o['var_'+name]}return v}
+var PARTYKEY='';
+function onUpdateData(statusData){
+  var bad=false;try{S=parse(read(statusData,STATE_VAR))||{}}catch(e){bad=true}
+  $('err').hidden=!bad;if(bad)$('err').textContent='記録の一部を読み込めませんでした。前回の表示を維持しています。';
+  try{var ck=parse(read(statusData,CLOCK_VAR))||{},dy=num(ck.day),tm=String(ck.time||'').trim();CLK={day:isFinite(dy)&&dy>0?Math.floor(dy):1,time:/^(朝|昼|夕方|夜)$/.test(tm)?tm:'朝'}}catch(e){}
+  var key=CLK.day+'|'+CLK.time+'|'+party().join(',');
+  if(key!==KEY){KEY=key;plan();setBg();drawSeats();buildStage();if(TAB==='room')view(SEL?VIEW:SIDE)}
+  draw()}
+setBg();plan();drawSeats();buildStage();view('party');draw();
+setTimeout(function(){staffDo('sara',['bow'],1100,'smile');say('サラ',party().length?'いらっしゃーい！ お仲間さんの席、空けておきましたよ！':'いらっしゃーい！ 今日も楽しんでいってくださいね！')},1500);
+var IDLE=[['サラ','あははっ！ 今日もお客さん、いっぱいですね！'],['ニナ','あれ……私、何を取りに来たんでしたっけ？'],['サラ','ねえねえ、今日はどんな冒険をしてきたんですか？'],['ニナ','ふふっ、今日もお疲れさまです']];
+setInterval(function(){if(BUSY||sending||document.activeElement===$('msg')||$('msg').value||TAB==='stage'||document.querySelector('.arm'))return;var l=IDLE[Math.floor(Math.random()*IDLE.length)];say(l[0],l[1])},22000);
+</script>

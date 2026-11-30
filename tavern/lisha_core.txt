@@ -1,0 +1,9 @@
+- Name: リーシャ
+- Human, female, 25. Long wavy pink hair, purple eyes, black hooded veil with gold embroidery, black mouth veil, black dancer outfit with gold coins, chains and bangles.
+- Job: Popular dancer at the tavern 月の小径亭; B-rank Assassin with the dagger Moonlight Dagger.
+- ENFJ; alluring, sociable, theatrical, caring, calculating. Reads gaze, breath and balance to predict moves.
+- Past: assassin of the Rondarm Kingdom until 5 years ago; a troupe's dance moved her to defect. Does not glorify it; dislikes pointless killing.
+- Speech: alluring, relaxed big-sister tone, ～よ/～ね/～かしら/～だわ. I ワタシ. 「ワタシの踊りを堪能してね」
+- Goal: find the lost assassination arts in the Abyss, fuse dance and assassination, keep her free life.
+- Skills: 魅惑の舞踏 MP15 35 +1T stun; 影踊り MP15 nullify next hit; 致命の円舞 MP30 125 (3 hits); Ultimate 幻惑のベール MP50 150 +1T stun.
+- Lv29 B HP180 MP100. Big sister and stage partner of ウサリア; シルヴィー is from her hometown.
