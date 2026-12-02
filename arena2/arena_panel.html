@@ -1,0 +1,598 @@
+<!--
+  レムリア闘技場 v1 — StoryEngine ステータスビュー（上級モード）用 / 闘技場シーン専用
+  変数 abyss_state・arena・battle・game_clock（いずれもJSON文字列）を読みます。推奨サイズ 500 × 1000
+  画像は GitHub Pages（https://tora0306.github.io/BD/7/）から読み込みます。
+  稽古相手・観戦カード・大会の組み合わせはゲーム内の日付（game_clock.day）で決まります（乱数なし）。
+  ボタンは会話欄に文を入れるだけ。「送る」で送信（クレジット消費）。退場ボタンは2回押し。
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Shippori+Mincho+B1:wght@600;800&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#1a0c0a}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+.ar{--gd:#f0c860;--ink:#f6ecdc;--rd:#7a1c1c;--mn:'Shippori Mincho B1','Yu Mincho',serif;--cz:Cinzel,Georgia,serif;
+  height:100vh;display:flex;flex-direction:column;padding-bottom:8px;color:var(--ink);font:13px/1.5 'Hiragino Sans','Noto Sans JP','Yu Gothic',sans-serif;
+  background:radial-gradient(120% 60% at 50% 0,#5a2018,transparent 70%),repeating-linear-gradient(90deg,#ffffff05 0 2px,transparent 2px 26px),linear-gradient(#2a120e,#140806)}
+.title{position:relative;flex:none;display:flex;align-items:center;justify-content:center;gap:10px;height:34px;margin:8px 10px 0;border-radius:5px 5px 0 0;
+  background:linear-gradient(#8a2420,#4a100e);border:2px solid #1a0604;border-bottom:0;box-shadow:inset 0 1px 0 #d06a50,inset 0 0 0 1px #f0c86066}
+.title b{font:800 16px/1 var(--mn);letter-spacing:.22em;color:#fff4dc;text-shadow:0 2px 0 #1a0604,0 0 10px #f0c86088}
+.title span{font:700 8.5px/1 var(--cz);letter-spacing:.3em;color:var(--gd)}
+.title .exit{position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:4px 9px;border-radius:4px;border:1px solid #1a0604;background:linear-gradient(#6a1c18,#3a0c0a);color:#f6e2c0;font:700 11px/1 var(--mn)}
+.title .exit:hover{filter:brightness(1.2)}
+.title .exit.arm{background:linear-gradient(#f0c050,#b0801c);color:#fff}
+
+.scene{position:relative;flex:none;margin:0 10px;aspect-ratio:3/2;overflow:hidden;border:2px solid #1a0604;border-radius:0 0 5px 5px;box-shadow:0 6px 14px #000c;background:#3a2418}
+.world{position:absolute;transition:left .9s ease-in-out,top .9s ease-in-out,width .9s ease-in-out,height .9s ease-in-out}
+.world .bg{position:absolute;inset:0;width:100%;height:100%}
+.world .fg{position:absolute;left:62.826%;top:37.109%;width:37.174%;height:26.367%;z-index:2;pointer-events:none}
+.nightveil{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity 1s;background:linear-gradient(#0a1440,#1a1030);mix-blend-mode:multiply}
+.night .nightveil{opacity:.72}
+.torch{position:absolute;z-index:3;width:12%;aspect-ratio:1;margin:-6% 0 0 -6%;border-radius:50%;pointer-events:none;opacity:0;transition:opacity 1s;mix-blend-mode:screen;
+  background:radial-gradient(circle,#ffb04a88,#ff7a2a33 40%,transparent 70%);animation:flick 2.2s ease-in-out infinite}
+.night .torch{opacity:1}
+@keyframes flick{50%{transform:scale(1.08);filter:brightness(1.15)}}
+.night .keeper{filter:brightness(.86) saturate(.95)}
+.hl{position:absolute;z-index:1;border-radius:6px;pointer-events:none;opacity:0;transition:opacity .6s;box-shadow:0 0 0 3px #ffe9a8aa,0 0 26px 8px #ffd27a77}
+.hl.board{left:2.3%;top:12.7%;width:21.6%;height:25.4%}
+.hl.arch{left:37%;top:8%;width:24.7%;height:47%}
+.view-board .hl.board,.view-arch .hl.arch{opacity:1;animation:pinpulse 1.8s ease-in-out infinite}
+@keyframes pinpulse{50%{box-shadow:0 0 0 2px #ffe9a866,0 0 14px 4px #ffd27a44}}
+.scene::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(130% 100% at 50% 40%,transparent 60%,#0006);z-index:4}
+.keeper{position:absolute;left:73.24%;top:23.73%;width:19.53%;aspect-ratio:4/5;z-index:1;animation:breath 3.4s ease-in-out infinite;transform-origin:50% 100%;transition:filter 1s}
+.keeper img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .15s}
+.keeper img.off{opacity:0}
+.keeper.hop{animation:hop .35s ease-out,breath 3.4s ease-in-out .35s infinite}
+@keyframes breath{50%{transform:translateY(-1.5px)}}
+@keyframes hop{40%{transform:translateY(-7px)}}
+.bubble{position:absolute;left:3%;top:6%;width:42%;z-index:5;padding:9px 12px 10px;border-radius:12px;background:#fffaf0;color:#3a1a12;
+  font:700 12.5px/1.6 var(--mn);box-shadow:0 3px 0 #c8985a,0 6px 12px #0007;border:2px solid #8a2420;transition:left .9s ease-in-out,top .9s ease-in-out,width .9s}
+.view-arch .bubble,.view-board .bubble{left:auto;right:3%;top:50%;width:40%}
+.bubble::after{content:"";position:absolute;right:-13px;top:46%;border:9px solid transparent;border-left:13px solid #8a2420;border-right:0}
+.bubble::before{content:"";position:absolute;right:-9px;top:calc(46% + 2px);border:7px solid transparent;border-left:10px solid #fffaf0;border-right:0;z-index:1}
+.view-arch .bubble::after,.view-arch .bubble::before,.view-board .bubble::after,.view-board .bubble::before{display:none}
+.bubble small{display:block;margin-bottom:3px;font:800 10px/1 var(--mn);letter-spacing:.18em;color:#b0402a}
+.bubble.pop{animation:pop .3s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(4px) scale(.96)}}
+.hud{position:absolute;left:3%;bottom:4%;z-index:5;display:flex;gap:6px}
+.purse{position:relative;display:flex;align-items:center;gap:7px;padding:5px 11px 5px 7px;border-radius:6px;background:linear-gradient(#4a1a14,#24100c);border:2px solid #1a0604;box-shadow:inset 0 0 0 1px #f0c86055,0 4px 10px #000a}
+.coin{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff2b8,#e0b04a 45%,#8a6420);box-shadow:0 0 0 2px #5a3f14,0 0 8px #f0b45a88}
+.medal{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:900 10px/1 var(--cz);color:#fff;background:radial-gradient(circle at 35% 30%,#ff9a7a,#c0302a 50%,#6a1010);box-shadow:0 0 0 2px #f0c860}
+.purse b{font:700 17px/1 var(--cz);color:#ffe0a6;text-shadow:0 0 10px #f0b45a66;font-variant-numeric:tabular-nums}
+.purse small{font:700 10.5px/1 var(--cz);color:#f0b45a}
+.purse .pop{position:absolute;left:34px;top:-16px;font:700 13px/1 var(--cz);text-shadow:0 1px 3px #000;animation:rise 1.2s ease-out forwards;white-space:nowrap}
+.purse .pop.dn{color:#ff9b8e}.purse .pop.up{color:#9ff0b0}
+@keyframes rise{0%{opacity:0;transform:translateY(4px)}15%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.clock{position:absolute;right:3%;bottom:4%;z-index:5;padding:4px 10px;border-radius:999px;background:#1a0806cc;border:1px solid #f0c86066;font:700 11px/1.3 var(--mn);color:#f6e2c0}
+.err{position:absolute;left:3%;right:3%;top:3%;z-index:6;padding:5px 8px;font-size:11px;color:#ffd0c0;background:#7a2a1acc;border-radius:4px}
+.live{position:absolute;left:50%;top:4%;z-index:6;transform:translateX(-50%);padding:3px 12px;border-radius:999px;background:#c0302a;color:#fff;font:900 11px/1.4 var(--cz);letter-spacing:.2em;box-shadow:0 0 12px #ff5a3a;animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{opacity:.55}}
+.banner{position:absolute;left:50%;top:42%;z-index:7;transform:translate(-50%,-50%);padding:10px 26px;border-radius:6px;background:linear-gradient(#a02a20,#5a1010);border:3px solid #f0c860;color:#fff2c0;font:900 26px/1 var(--cz);letter-spacing:.18em;text-shadow:0 0 14px #ffb050,0 2px 0 #3a0806;animation:ban 2.6s ease-out forwards;pointer-events:none;white-space:nowrap}
+.banner.lose{background:linear-gradient(#3a3a4a,#1a1a24);border-color:#8a8aa0;color:#d8d8e8;text-shadow:none}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+.cf{position:absolute;top:-4%;z-index:6;width:7px;height:11px;pointer-events:none;animation:fall 2.4s linear forwards}
+@keyframes fall{to{transform:translate(var(--dx),118vh) rotate(var(--r));opacity:.9}}
+.spark{position:absolute;z-index:6;width:9px;height:9px;pointer-events:none;background:radial-gradient(circle,#fff 0 20%,transparent 60%);animation:twinkle 1.1s ease-out forwards}
+.spark::before,.spark::after{content:"";position:absolute;left:50%;top:50%;width:2px;height:16px;margin:-8px 0 0 -1px;background:linear-gradient(transparent,#fff6d0,transparent)}
+.spark::after{transform:rotate(90deg)}
+@keyframes twinkle{0%{opacity:0;transform:scale(.3)}30%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-14px) scale(.6)}}
+.gc{position:absolute;z-index:6;width:14px;height:14px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 30%,#fff6c8,#e8b84a 45%,#8a6420);box-shadow:0 0 0 1px #5a3f14,0 0 8px #ffd27a;animation:gcoin 1.3s ease-out forwards}
+@keyframes gcoin{0%{opacity:0;transform:translate(0,0) scale(.4)}20%{opacity:1;transform:translate(calc(var(--dx)*.4),-26px) scale(1)}100%{opacity:0;transform:translate(var(--dx),18px) scale(.8)}}
+.shake{animation:shake .4s ease-out}
+@keyframes shake{20%{transform:translate(-3px,1px)}40%{transform:translate(3px,-1px)}60%{transform:translate(-2px,1px)}80%{transform:translate(2px,0)}}
+
+.tabs{flex:none;display:flex;gap:3px;margin:9px 10px 0}
+.tabs button{flex:1;padding:8px 0 7px;border:1px solid #8a2420;border-bottom:0;border-radius:6px 6px 0 0;background:linear-gradient(#4a1a14,#24100c);color:#ecd8c0;font:700 12px/1 var(--mn);letter-spacing:.02em}
+.tabs button.on{background:linear-gradient(#fffaf0,#f4e6cc);color:#3a1a12;border-color:#c8985a;box-shadow:0 -2px 10px #f0c86044}
+.tabs button i{font-style:normal;display:inline-block;margin-left:3px;padding:1px 4px;border-radius:999px;background:#c0302a;color:#fff;font:700 9px/1.3 var(--cz)}
+
+.ledger{flex:1;min-height:0;overflow:auto;margin:0 10px;padding:10px 12px;border:1px solid #c8985a;border-radius:0 0 4px 4px;color:#3a1a12;
+  background:radial-gradient(120% 80% at 50% 0,#fffcf2,#f4e6cc);box-shadow:inset 0 0 18px #6a3a1a33;scrollbar-width:thin;scrollbar-color:#c8985a transparent}
+.pane{display:none}.pane.on{display:block;animation:pop .25s ease-out}
+.h{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:800 13px/1 var(--mn);letter-spacing:.12em;color:#8a2420}
+.h:not(:first-child){margin-top:14px}
+.h::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#c8985a,transparent)}
+.h .sub{order:2;font:600 10.5px/1 var(--mn);letter-spacing:.04em;color:#8a7a5a}
+.muted{font-size:12px;color:#7a6a5a}
+.note{margin:8px 0 0;font-size:11.5px;color:#5a4a3a}
+
+.me{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:8px;background:linear-gradient(#4a1a14,#24100c);color:#f6ecdc;border:2px solid #f0c860;box-shadow:inset 0 0 0 1px #f0c86044}
+.me .em{flex:none;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;text-align:center;font:900 11px/1.15 var(--cz);color:#3a1a06;border:3px solid #fff2c0;box-shadow:0 0 12px #f0c86088}
+.lg-ブロンズ{background:radial-gradient(circle at 35% 30%,#f0b48a,#a8602a 60%,#5a2a0a)}
+.lg-シルバー{background:radial-gradient(circle at 35% 30%,#ffffff,#b8c0cc 55%,#5a6070)}
+.lg-ゴールド{background:radial-gradient(circle at 35% 30%,#fff6c0,#e0b040 55%,#7a5410)}
+.lg-王者{background:radial-gradient(circle at 35% 30%,#ffe0e0,#e04a3a 55%,#6a1010);color:#fff!important}
+.me .inf{flex:1;min-width:0}
+.me .inf b{font:800 14px var(--mn);color:#ffe9a8}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:5px}
+.bar{position:relative;height:12px;border-radius:999px;background:#140604;border:1px solid #f0c86066;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#3ac05a,#a8f0a0);border-radius:999px;transition:width .6s}
+.bar.mp i{background:linear-gradient(90deg,#3a7aff,#a8d0ff)}
+.bar.low i{background:linear-gradient(90deg,#e03a2a,#ffa080)}
+.bar span{position:absolute;right:6px;top:-1px;font:700 9.5px/14px var(--cz);color:#fff;text-shadow:0 1px 2px #000}
+.rec{display:flex;gap:10px;margin-top:5px;font-size:11px;color:#ecd8c0}
+.rec b{font:700 13px var(--cz);color:#fff}
+.last{margin-top:8px;padding:6px 9px;border-radius:6px;border:1px dashed #c8985a;background:#fff6e4;font:700 12px/1.5 var(--mn);color:#5a2a12}
+.last.win{border-color:#2e9a4a;background:#eefae8;color:#1f5a2a}.last.lose{border-color:#8a8aa0;background:#f0f0f6;color:#4a4a5a}
+
+.ladder{display:flex;gap:4px;margin:2px 0 8px}
+.ladder i{flex:1;height:8px;border-radius:999px;background:#e0d0b0;border:1px solid #c8985a}
+.ladder i.ok{background:linear-gradient(90deg,#e0b040,#fff0a0);border-color:#a07a24}
+.ladder i.now{background:#c0302a;border-color:#7a1010;animation:blink 1.2s steps(2) infinite}
+
+.q{position:relative;margin:0 0 8px;padding:9px 11px;border-radius:5px;background:linear-gradient(#fffdf6,#f8ecd4);border:1px solid #dcc094;box-shadow:0 2px 0 #c8985a55,0 3px 8px #6a3a1a22}
+.q.cur{border-color:#c0302a;box-shadow:0 0 0 2px #c0302a44,0 3px 10px #6a1a1a33}
+.q.done{opacity:.6}
+.q.lock{opacity:.55;filter:grayscale(.4)}
+.q .t{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:800 13.5px/1.35 var(--mn);color:#2a120a}
+.q .no{font:900 11px/1 var(--cz);color:#a02a20}
+.bd{flex:none;padding:1px 7px;border-radius:999px;font:700 10px/1.5 sans-serif;border:1px solid}
+.bd.mon{background:#efe6ff;color:#5a2a9a;border-color:#b8a0e0}
+.bd.ftr{background:#ffeede;color:#a0501a;border-color:#e8b080}
+.bd.chr{background:#e8f4ff;color:#2a5a9a;border-color:#9ab8e0}
+.bd.half{background:#fff0f0;color:#b02a2a;border-color:#e8a0a0}
+.bd.ok{background:#2e7a4a;color:#fff;border-color:#1f5a36}
+.bd.now{background:#c0302a;color:#fff;border-color:#7a1010}
+.bd.rk{background:#3a1a12;color:#f0c860;border-color:#3a1a12}
+.q .meta{margin-top:3px;font-size:11.5px;color:#5a4a3a;line-height:1.55}
+.q .meta b{color:#3a2a1a}
+.q .mv{margin-top:3px;font-size:11px;color:#6a5444}
+.q .rw{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;font:700 12px/1.3 var(--cz);color:#8a4a1c}
+.q .ln{margin-top:5px;padding:5px 8px;border-radius:6px;background:#c0302a10;font:600 11.5px/1.5 var(--mn);color:#5a2a1a}
+.q .acts{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap}
+
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin-top:4px}
+.vs .side{padding:6px 7px;border-radius:6px;background:#fff;border:1px solid #dcc094;text-align:center}
+.vs .side b{display:block;font:800 13px/1.3 var(--mn);color:#2a120a}
+.vs .side small{display:block;font-size:10px;color:#7a6a5a}
+.vs .side .odds{display:block;margin-top:2px;font:900 15px/1.1 var(--cz);color:#c0302a}
+.vs .x{font:900 16px var(--cz);color:#a02a20}
+.vs .side.pick{border-color:#c0302a;box-shadow:0 0 0 2px #c0302a55;background:#fff4f0}
+.amt{display:flex;gap:4px}
+.amt button{padding:4px 9px;border-radius:999px;border:1px solid #c8985a;background:#fff;color:#5a2a12;font:700 11px/1 var(--cz)}
+.amt button.on{background:#c0302a;border-color:#7a1010;color:#fff}
+
+.brk{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 8px;align-items:center;margin-top:4px}
+.brk .col{display:flex;flex-direction:column;justify-content:space-around;gap:4px;height:100%}
+.brk .e{padding:3px 6px;border-radius:4px;background:#fff;border:1px solid #dcc094;font:700 11px/1.35 var(--mn);color:#2a120a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brk .e.you{background:#fff0d8;border-color:#c0302a;color:#a02a20}
+.brk .e.out{opacity:.5;text-decoration:line-through}
+.brk .e.tbd{color:#a89a8a;font-weight:600}
+.brk .rd{font:800 10px/1 var(--mn);color:#8a2420;text-align:center;letter-spacing:.1em}
+.cupbox{padding:10px 12px;border-radius:8px;background:linear-gradient(#4a1a14,#24100c);border:2px solid #f0c860;color:#f6ecdc}
+.cupbox b{font:800 15px var(--mn);color:#ffe9a8}
+.cupbox .cd{font:900 22px var(--cz);color:#fff2c0}
+
+table.tb{width:100%;border-collapse:collapse;font-size:11.5px}
+.tb th,.tb td{padding:4px 5px;border-bottom:1px dashed #c8985a88;text-align:left}
+.tb th{font:800 11px var(--mn);color:#8a2420;border-bottom:1px solid #c8985a}
+.tb td.n{text-align:right;font-family:var(--cz);font-weight:700;color:#8a4a1c;white-space:nowrap}
+.rule{padding:8px 10px;border-radius:6px;background:#fff4f0;border:1px solid #e8a0a0;font-size:11.5px;color:#5a2a2a}
+.rule b{color:#a02a20}
+.rule ul{margin:4px 0 0;padding-left:18px}
+
+.shop{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.slots{display:flex;gap:8px;margin:0 0 10px}
+.slot{flex:1;display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:8px;background:linear-gradient(#4a1a14,#24100c);border:2px solid #f0c860;color:#f6ecdc;min-height:54px}
+.slot.empty{border-style:dashed;border-color:#c8985a88;color:#c8b8a0}
+.slot img{width:40px;height:40px;image-rendering:pixelated;filter:drop-shadow(0 0 4px #f0c86088)}
+.slot b{display:block;font:800 12px/1.3 var(--mn);color:#ffe9a8}.slot small{font-size:10px;color:#e8d8c0;line-height:1.35}
+.it .ic{display:flex;gap:7px;align-items:center}
+.it .ic img{flex:none;width:44px;height:44px;image-rendering:pixelated}
+.it.own{background:linear-gradient(#f4fff0,#e4f4d8);border-color:#8ac080}
+.it.on{box-shadow:0 0 0 2px #e0a020,0 0 12px #f0c86088}
+.fam{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:#3a1a12;color:#f0c860;font:700 9.5px/1.6 sans-serif;vertical-align:1px}
+.mini{display:flex;gap:3px;margin-left:auto}.mini img{width:26px;height:26px;image-rendering:pixelated;filter:drop-shadow(0 0 3px #f0c86099)}
+.it{display:flex;flex-direction:column;gap:3px;padding:8px 9px;border-radius:6px;background:linear-gradient(#fffdf6,#f8ecd4);border:1px solid #dcc094}
+.it b{font:800 12.5px/1.3 var(--mn);color:#2a120a}
+.it small{font-size:10.5px;color:#6a5444;line-height:1.45;flex:1}
+.it .pr{display:flex;justify-content:space-between;align-items:center;margin-top:3px;font:900 13px var(--cz);color:#c0302a}
+
+.btn{padding:8px 13px;border-radius:5px;border:1px solid #1a0604;background:linear-gradient(#b03a2a,#6a1a14);color:#fff6e6;font:800 12px/1 var(--mn);letter-spacing:.06em;box-shadow:0 3px 0 #2a0a06,inset 0 1px 0 #ffffff44}
+.btn:hover{filter:brightness(1.1)}.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #2a0a06}
+.btn:disabled{filter:grayscale(.85) brightness(.85);cursor:default;transform:none}
+.btn.gold{background:linear-gradient(#f0c860,#b0801c);color:#2a1806;box-shadow:0 3px 0 #5a420e,inset 0 1px 0 #ffffff66}
+.btn.sub{background:linear-gradient(#7a6a5a,#4a3a2e);color:#f0ecdc}
+.btn.sm{padding:6px 10px;font-size:11.5px}
+
+.talk{position:relative;flex:none;display:flex;align-items:flex-end;gap:6px;margin:6px 10px 0;padding:6px;border-radius:6px;background:linear-gradient(#4a1a14,#24100c);border:1px solid #8a2420}
+.talk textarea{flex:1;min-width:0;height:36px;max-height:84px;padding:8px 10px;resize:none;border:1px solid #c8985a;border-radius:4px;background:#fffaf0;color:#3a1a12;font:inherit;line-height:1.45;overflow-y:hidden}
+.talk textarea:focus{outline:2px solid #f0c86088}
+.talk .btn{flex:none;padding:8px 14px}
+.tpl{flex:none;padding:8px 10px;border-radius:5px;border:1px solid #8a2420;background:linear-gradient(#6a1c18,#3a0c0a);color:#f6e2c0;font:700 12px/1 var(--mn);white-space:nowrap}
+.tpl.on{background:linear-gradient(#9a2a22,#5a1410);color:#fff3cf}
+.chips{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:7;display:none;flex-wrap:wrap;gap:5px;padding:9px;border-radius:8px;background:#24100cf2;border:1px solid #8a5a4a;box-shadow:0 6px 16px #000a}
+.chips.open{display:flex;animation:pop .2s ease-out}
+.chips button{flex:none;padding:4px 10px;border-radius:999px;border:1px solid #8a2420;background:#3a140e;color:#f0e0d0;font-size:11px}
+.chips button:hover{background:#5a1c14}
+.chips button.hi{border-color:#f0c860;background:linear-gradient(#5a3a10,#3a2206);color:#ffe9b0}
+.status{min-height:16px;margin:3px 10px 0;font-size:11px;color:#ecd8c0;text-align:center}
+</style>
+
+<div class="ar" id="ar">
+  <div class="title"><span>ARENA</span><b>レムリア闘技場</b><span>COLOSSEUM</span><button class="exit" type="button" id="leave" data-label="闘技場を出る">闘技場を出る</button></div>
+  <div class="scene" id="scene">
+    <div class="world" id="world">
+      <img class="bg" id="bgimg" alt="" onerror="this.remove()">
+      <div class="hl board"></div><div class="hl arch"></div>
+      <div class="keeper" id="keeper"></div>
+      <img class="fg" id="fgimg" alt="" onerror="this.remove()">
+      <div class="nightveil"></div>
+      <i class="torch" style="left:2%;top:24.4%"></i><i class="torch" style="left:28%;top:23.4%"></i><i class="torch" style="left:71%;top:27.3%"></i>
+    </div>
+    <div class="bubble" id="bubble"><small>ティナ</small><span id="say">いらっしゃいませ！ レムリア闘技場へようこそ！</span></div>
+    <div class="hud"><div class="purse" id="purse"><span class="coin"></span><b id="gold">—</b><small>G</small></div><div class="purse" id="ppurse"><span class="medal">P</span><b id="pt">0</b><small>P</small></div></div>
+    <div class="clock" id="clock"></div>
+    <div class="live" id="live" hidden>LIVE · 試合中</div>
+    <div class="err" id="err" hidden></div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button type="button" data-t="match" class="on">試合</button>
+    <button type="button" data-t="mock">模擬戦</button>
+    <button type="button" data-t="watch">観戦<i id="betn" hidden></i></button>
+    <button type="button" data-t="cup">大会<i id="cupn" hidden>本日</i></button>
+    <button type="button" data-t="shop">交換所</button>
+  </nav>
+  <main class="ledger" id="ledger">
+    <section class="pane on" data-p="match">
+      <div class="me" id="me"></div>
+      <div id="lastbox"></div>
+      <div class="h">階級戦<span class="sub" id="lgsub"></span></div>
+      <div class="ladder" id="ladder"></div>
+      <div id="league"></div>
+      <div class="h">勝ち抜き戦<span class="sub">HP・MPは回復しません</span></div>
+      <div id="gauntlet"></div>
+      <p class="note">試合中のHP・MPはそのまま持ち越し。回復は道具か宿屋で。闘士との試合は「キャラ同士の戦闘ルール」（模擬戦タブ）で戦います。</p>
+    </section>
+    <section class="pane" data-p="mock">
+      <div class="h">今日の稽古相手<span class="sub" id="mocksub"></span></div>
+      <div id="mocks"></div>
+      <div class="h">訓練場</div>
+      <div class="q"><div class="t">ティナの動き分析</div><div class="meta">技の出し方・間合い・クセを、ティナが見て教えてくれます。</div><div class="acts"><button type="button" class="btn sub sm" data-train="bag">技の確認をする</button><button type="button" class="btn gold sm" data-train="eye">動きを見てもらう</button></div></div>
+      <div class="h">キャラ同士の戦闘ルール</div>
+      <div class="rule" id="rule"></div>
+    </section>
+    <section class="pane" data-p="watch">
+      <div class="h">本日の試合<span class="sub" id="watchsub"></span></div>
+      <div id="watch"></div>
+      <p class="note">勝敗は物語の流れで決まります（運では決まりません）。賭けは1試合に1回、当たると賭け金×配当が戻ります。</p>
+    </section>
+    <section class="pane" data-p="cup">
+      <div class="cupbox" id="cupbox"></div>
+      <div class="h">トーナメント表<span class="sub" id="cupsub"></span></div>
+      <div class="brk" id="brk"></div>
+      <div class="h">賞品</div>
+      <table class="tb" id="prize"></table>
+      <p class="note">7日ごとに開催。8人のトーナメントで、3勝すれば優勝。試合のたびにHP・MPは全回復します。全試合がキャラ同士の戦闘ルールです。</p>
+    </section>
+    <section class="pane" data-p="shop">
+      <div class="h">アクセサリー<span class="sub">2枠・同じ系統は1つまで</span></div>
+      <div class="slots" id="slots"></div>
+      <div class="h">ポイント交換所<span class="sub" id="shopsub"></span></div>
+      <div class="shop" id="shop"></div>
+      <div class="h">ここでしか手に入らない品</div>
+      <div class="shop" id="special"></div>
+      <p class="note">闘技場ポイント（P）は試合の勝利・模擬戦・大会でもらえます。付け替えは戦闘中以外ならいつでもできます。%の効果は装備の%と足し算します（端数切り捨て）。</p>
+    </section>
+  </main>
+  <div class="talk"><button class="tpl" type="button" id="tpl">定型文 ▾</button><textarea id="msg" rows="1" maxlength="600" placeholder="自由に話しかけよう（Enterで送信）"></textarea><button class="btn" type="button" id="send">送る</button>
+  <div class="chips" id="chips">
+    <button type="button" class="hi" data-say="「ティナさん、今の私に合う試合はどれですか？」">おすすめの試合は？</button>
+    <button type="button" data-say="「ティナさん、闘技場のルールを教えてもらえますか？」">ルールを聞く</button>
+    <button type="button" data-say="「ティナさん、次の相手の戦い方について、何か知っていますか？」">相手の情報</button>
+    <button type="button" data-say="（客席や控え室の様子を見回して、ほかの闘士たちの様子をうかがう）">控え室を見回す</button>
+    <button type="button" data-say="「ティナさん、最近の闘技場で話題になっている試合はありますか？」">闘技場のうわさ</button>
+    <button type="button" class="hi" data-say="「ティナさん、よかったら一緒にパーティを組んで、アビスに潜りませんか？」">パーティに誘う</button>
+    <button type="button" data-say="「ティナさん、最近どうですか？」">世間話</button>
+  </div></div>
+  <p class="status" id="status">ボタンは会話欄に文を入れます。「送る」で送信（クレジット消費）</p>
+</div>
+
+<script>
+/* ===== 設定 ===== */
+var STATE_VAR='abyss_state', ARENA_VAR='arena', BATTLE_VAR='battle', CLOCK_VAR='game_clock';
+var IMG_BASE='https://tora0306.github.io/BD/7/';
+var FACES=['normal','smile','bow','grin','laugh','smug','excited','surprise','serious','worry','sad','pout','shout','winner','announce1','announce2','gong1','gong2','entry1','entry2','ticket1','ticket2','pay1','pay2','point1','point2','clap1','clap2','board'];
+var LEAVE_TEXT='闘技場を出る。';
+var VIEWS={counter:[780,150,756,504],arch:[420,40,690,460],board:[20,90,600,400]};
+var LEAGUES=['ブロンズ','シルバー','ゴールド'];
+var LG={
+ 'ブロンズ':{win:[300,150,10],clear:[1000,30],foes:[
+  ['アイアンボア','魔物','',22,'HP260','突進70／牙45'],
+  ['剣闘士ガルド','闘士','人族・剣闘士',23,'HP200 MP60','斬撃35／パワースラッシュ90(MP15)／ガードアップ:次の被ダメ-30%(MP10)'],
+  ['双斧のドルカ','闘士','人族・斧戦士',25,'HP230 MP70','斧35／ダブルアクス50×2(MP20)／ウォークライ:2T与ダメ+20(MP15)']]},
+ 'シルバー':{win:[600,300,20],clear:[2500,60],foes:[
+  ['ブレードマンティス','魔物','',28,'HP340','鎌60／十字斬り110(2Tに1回)'],
+  ['鉄壁のバルザ','闘士','人族・盾闘士',29,'HP320 MP90','盾打ち40／シールドバッシュ90(MP15)／アイアンウォール:次の被ダメ無効(MP20)'],
+  ['疾風のシェン','闘士','猫人族・双剣士',30,'HP260 MP120','双剣40／疾風連斬45×3(MP20)／見切り:次の攻撃を回避(MP15)'],
+  ['マンティコア','魔物','',31,'HP420','爪65／毒針100+毒20×2T(3Tに1回)']]},
+ 'ゴールド':{win:[1000,500,40],clear:[6000,150],foes:[
+  ['キメラ','魔物','',33,'HP480','噛みつき70／火炎の息130(2Tに1回)'],
+  ['黒槍のアルヴィド','闘士','人族・槍闘士',34,'HP330 MP150','突き45／貫通槍120(MP20)／三段突き50×3(MP30)'],
+  ['魔剣のセドナ','闘士','エルフ族・魔法剣士',34,'HP300 MP200','剣40／フレイムエッジ110+炎上20×2T(MP20)／アイスシールド:次の被ダメ-50%(MP25)'],
+  ['ミノタウロス','魔物','',35,'HP600','大斧80／大地割り170(3Tに1回)'],
+  ['王者レオニス','闘士','人族・大剣闘士',36,'HP380 MP180','大剣50／獅子斬り130(MP25)／王者の咆哮:3T与ダメ+30(MP30)／必殺 金獅子烈斬240(MP60)']]}
+};
+/* 模擬戦・観戦に出る名前のあるキャラ（キャラノードがある人だけ） [名前,種族・ジョブ,ランク,Lv,ティナの一言,重み] */
+var CHARS=[
+ ['イグニス','竜人族・炎竜姫','B',29,'イグニスさん、今日も朝から気合い十分ですよ！ ライゼナさんの戦績、気にしてました',1],
+ ['ヴァルネ','竜人族・風竜姫','B',30,'ヴァルネさん、見学だけって言ってましたけど……誘えば乗ってくれるかもですね！',.8],
+ ['フィオル','竜人族・氷竜姫','B',35,'フィオルさんの氷、床が滑るので気をつけてくださいね！',.8],
+ ['ライゼナ','竜人族・雷竜姫','B+',30,'ライゼナさん……また訓練場の床を焦がさないといいんですけど！',1.2],
+ ['ハク','狼人族・血闘士','B',30,'ハクさん、腕比べならいつでも受けて立つそうですよ！',1],
+ ['ヘイ','狼人族・血闘士','B',30,'ヘイさんは大きな音が苦手なので、今日はゴングを小さめに鳴らしますね',.7],
+ ['サリナ','エルフ族・アーチャー','B',28,'サリナさんに距離を取らせたら手強いですよ。弓の間合い、要注意です！',.8]
+];
+var TINA=['ティナ','人族・ファイター','C',24,'私ですか！？ ふふっ、腕が鳴ります！ 手加減はしませんからね！'];
+var MOCK_RW={win:[200,10],lose:[100,5]};
+var GAUNT=[150,100,5]; /* n連勝目の報酬：G×n・XP×n・P×n */
+var CUP_FEE=500,CUP_EVERY=7;
+var CUP_PRIZE=[['優勝',5000,1000,100,'優勝賞品のアクセサリー＋記念トロフィー「レムリア杯」'],['準優勝',2000,500,50,''],['ベスト4',800,250,20,''],['1回戦敗退',0,0,10,'参加賞']];
+var ACC_VAR='accessories', ACC_IMG=IMG_BASE+'acc/';
+/* アクセサリー [画像キー, 名前, 効果, P, 系統] */
+var SHOP=[
+ ['acc_power1','力の指輪','与ダメージ+5%',150,'力'],['acc_power2','力のアミュレット','与ダメージ+10%',350,'力'],
+ ['acc_skill1','技の指輪','スキルのダメージ+10%',200,'技'],['acc_skill2','秘技の宝珠','スキルのダメージ+20%',450,'技'],
+ ['acc_guard1','闘技場の護符','被ダメージ−5%',150,'守り'],['acc_guard2','守りの護石','被ダメージ−10%',350,'守り'],
+ ['acc_life','命の指輪','戦闘が終わったとき、HP+30',150,'回復'],['acc_pray','祈りの指輪','戦闘が終わったとき、MP+20',150,'回復'],
+ ['acc_regen','再生の腕輪','毎ターンの終わりに、HP+10',300,'回復'],['acc_mana','節約のメダル','スキルの消費MP−20%',300,'魔力'],
+ ['acc_resist','抵抗の指輪','妨害系（スロウ・麻痺・拘束・行動不能）が1ターンで切れる',150,'耐性'],['acc_pure','浄化のペンダント','継続ダメージ系（毒・炎上・感電・凍結）が1ターンで切れる',150,'耐性'],
+ ['acc_aegis','守護の紋章','すべての状態異常が1ターンで切れる',450,'耐性'],['acc_first','先手の羽飾り','戦闘の最初のターンだけ、敵より先に動ける',250,'先手'],
+ ['acc_train','修練の鉢巻','討伐と試合で得るXP+10%',300,'修練'],['acc_guts','不屈の闘士章','HPが0になる攻撃を、1戦に1回だけHP1で耐える',400,'不屈']
+];
+var SPECIAL=[
+ ['acc_king','王者の証','与ダメージ+5%・被ダメージ−5%・戦闘が終わったときHP+20・MP+10','王者','ゴールドリーグ制覇でもらえる'],
+ ['acc_cup1','覇者の腕輪','必殺技のダメージ+20%','必殺','大会の優勝賞品（1つ目）'],
+ ['acc_cup2','勝者のマント','毎戦、最初に受ける攻撃1回のダメージが半分','初撃','大会の優勝賞品（2つ目）'],
+ ['acc_cup3','栄光のメダル','戦闘が終わったとき、HPとMPが+20','回復','大会の優勝賞品（3つ目）']
+];
+var ALL_ACC=SHOP.map(function(x){return {k:x[0],n:x[1],e:x[2],p:x[3],f:x[4]}}).concat(SPECIAL.map(function(x){return {k:x[0],n:x[1],e:x[2],f:x[3],how:x[4]}}));
+function accOf(n){n=String(n||'').replace(/[「」\s]/g,'');for(var i=0;i<ALL_ACC.length;i++)if(ALL_ACC[i].n===n)return ALL_ACC[i];return null}
+
+var RULES=['ダメージはスキルも通常攻撃もすべて<b>半分</b>（端数切り捨て）','必殺技は<b>1戦に1回</b>まで','回復量も<b>半分</b>','妨害（スロウ・ストップ・拘束・麻痺など）は<b>1ターン</b>で切れる','継続ダメージ（炎上・毒・感電など）は<b>半分</b>にして<b>1ターン</b>だけ','バフの数値も<b>半分</b>（与ダメ+30→+15など）。無効化・回避など数値のない効果はそのまま'];
+/* ================ */
+var S={},A={},B={},AC={},CLK={day:1,time:'朝'},DAYKEY='',sending=false,prevGold,prevPt,prevLast,prevActive,faceTimer,TAB='match',WORKING=false,workT=[],VIEW='',greet=true,BET={};
+var TODAY={mock:[],watch:[],cup:null};
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function num(v){return typeof v==='number'&&isFinite(v)?v:(typeof v==='string'&&v.trim()!==''&&!isNaN(+v)?+v:NaN)}
+function fmt(n){return isFinite(n)?n.toLocaleString('ja-JP'):'—'}
+function nm(x){return x==null?'':typeof x==='object'?(x.name||x.id||''):String(x)}
+function arr(x){return Array.isArray(x)?x:null}
+function parse(raw){if(raw&&typeof raw==='object')return raw;if(typeof raw!=='string'||!raw.trim())return null;return JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,''))}
+function isNight(){return CLK.time==='夜'}
+function P(){return S.player||{}}
+function myName(){return nm(P().name)||'あなた'}
+function hash(s){var h=1779033703^s.length;for(var i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return h>>>0}
+function rng(seed){var a=hash(seed);return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(R,a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(R()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function wshuffle(R,a,wi){return a.map(function(x){return[Math.pow(R(),1/(x[wi]||1)),x]}).sort(function(p,q){return q[0]-p[0]}).map(function(p){return p[1]})}
+
+/* 状態の読み取り */
+function league(){var l=String(A.league||'').trim();return LEAGUES.indexOf(l)>=0?l:(l==='王者'?'王者':'ブロンズ')}
+function step(){var s=num(A.step);return isFinite(s)&&s>=0?Math.floor(s):0}
+function pt(){var p=num(A.pt);return isFinite(p)?p:0}
+function cupDayOf(d){return Math.ceil(d/CUP_EVERY)*CUP_EVERY}
+function isCupDay(){return CLK.day%CUP_EVERY===0}
+
+/* 強さと配当（ランク帯＋Lv、乱数なし） */
+var RS={C:0,'C+':1,B:3,'B+':4,'B++':5,A:8,S:12};
+function power(f){return f[3]+(f.kind==='闘士'?({'ブロンズ':0,'シルバー':3,'ゴールド':6}[f.lg]||0):(RS[f[2]]||0))}
+function odds(a,b){var p=1/(1+Math.exp(-(power(a)-power(b))/3));return Math.max(1.1,Math.floor(.92/p*10)/10)}
+function fighters(){var L=[];CHARS.forEach(function(c){var x=c.slice();x.kind='キャラ';L.push(x)});
+  LEAGUES.forEach(function(l){LG[l].foes.forEach(function(f){if(f[1]!=='闘士')return;var x=[f[0],f[2],l,f[3]];x.kind='闘士';x.lg=l;L.push(x)})});return L}
+
+/* 日替わり */
+function regen(){
+  var R=rng('M'+CLK.day),prev=CLK.day>1?wshuffle(rng('M'+(CLK.day-1)),CHARS,5).slice(0,3).map(function(c){return c[0]}):[];
+  var pool=wshuffle(R,CHARS,5),pick=pool.filter(function(c){return prev.indexOf(c[0])<0}).slice(0,3);
+  if(pick.length<3)pick=pick.concat(pool.filter(function(c){return pick.indexOf(c)<0}).slice(0,3-pick.length));
+  TODAY.mock=[TINA].concat(pick);
+  var W=rng('W'+CLK.day),F=shuffle(W,fighters()),ch=F.filter(function(f){return f.kind==='キャラ'}),ft=F.filter(function(f){return f.kind==='闘士'});
+  TODAY.watch=[[ft[0],ft[1]],[ch[0],W()<.5?ch[1]:ft[2]]].map(function(m,i){return{no:i+1,a:m[0],b:m[1],oa:odds(m[0],m[1]),ob:odds(m[1],m[0]),night:isNight()&&i===1}});
+  var cd=cupDayOf(CLK.day),C=rng('C'+cd),ent=shuffle(C,fighters().filter(function(f){return !(f.kind==='闘士'&&f.lg==='ブロンズ')})).slice(0,7);
+  ent.splice(Math.floor(C()*8),0,'YOU');TODAY.cup={day:cd,ent:ent,no:Math.round(cd/CUP_EVERY)};
+}
+
+/* 画像・カメラ */
+function setBg(){$('bgimg').src=IMG_BASE+'bg.webp';$('fgimg').src=IMG_BASE+'fg.webp';$('scene').classList.toggle('night',isNight());
+  $('clock').textContent=({朝:'☀ 朝',昼:'☀ 昼',夕方:'◐ 夕方',夜:'☾ 夜'}[CLK.time]||CLK.time)+'・'+CLK.day+'日目'}
+function view(v){if(VIEW===v)return;VIEW=v;var c=VIEWS[v],w=$('world');w.style.left=(-c[0]/c[2]*100)+'%';w.style.top=(-c[1]/c[3]*100)+'%';w.style.width=(1536/c[2]*100)+'%';w.style.height=(1024/c[3]*100)+'%';
+  $('scene').classList.toggle('view-board',v==='board');$('scene').classList.toggle('view-arch',v==='arch')}
+(function(){var k=$('keeper'),h='';FACES.forEach(function(f){h+='<img data-face="'+f+'" src="'+IMG_BASE+'tina_'+f+'.webp" alt="" class="'+(f==='normal'?'':'off')+'" onerror="this.remove()">'});k.innerHTML=h})();
+function face(f,hop,force){
+  if(WORKING&&!force)return;
+  document.querySelectorAll('#keeper img').forEach(function(i){i.classList.toggle('off',i.dataset.face!==f)});
+  if(!document.querySelector('#keeper img[data-face="'+f+'"]')){var n=document.querySelector('#keeper img[data-face="normal"]');if(n)n.classList.remove('off')}
+  if(hop){var k=$('keeper');k.classList.remove('hop');void k.offsetWidth;k.classList.add('hop')}
+}
+function say(t,f,back){var b=$('bubble');$('say').textContent=t;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');if(!WORKING)face(f||'normal',/smile|excited|grin|laugh/.test(f||''));clearTimeout(faceTimer);if(back&&!WORKING)faceTimer=setTimeout(function(){face('normal')},back)}
+function later(fn,ms){workT.push(setTimeout(fn,ms))}
+function stopWork(){workT.forEach(clearTimeout);workT=[];WORKING=false}
+function seq(frames,ms,end){stopWork();WORKING=true;frames.forEach(function(f,i){later(function(){face(f,i===0,true)},i*ms)});later(function(){WORKING=false;face(end||'smile',true)},frames.length*ms+400)}
+function sparks(n,x0,x1,y0,y1){for(var i=0;i<n;i++)(function(i){setTimeout(function(){var s=document.createElement('i');s.className='spark';s.style.left=(x0+Math.random()*(x1-x0))+'%';s.style.top=(y0+Math.random()*(y1-y0))+'%';$('scene').appendChild(s);setTimeout(function(){s.remove()},1200)},i*140)})(i)}
+function coins(n){for(var i=0;i<n;i++)(function(i){setTimeout(function(){var c=document.createElement('i');c.className='gc';c.style.left=(70+Math.random()*10)+'%';c.style.top=(56+Math.random()*8)+'%';c.style.setProperty('--dx',(-60-Math.random()*120)+'px');$('scene').appendChild(c);setTimeout(function(){c.remove()},1400)},i*90)})(i)}
+function confetti(n){var C=['#f0c860','#e04a3a','#ffffff','#4a9aff','#5ad07a','#ff9ad0'];for(var i=0;i<n;i++)(function(i){setTimeout(function(){var c=document.createElement('i');c.className='cf';c.style.left=(Math.random()*100)+'%';c.style.background=C[i%C.length];c.style.setProperty('--dx',(Math.random()*80-40)+'px');c.style.setProperty('--r',(Math.random()*900-450)+'deg');c.style.animationDuration=(1.8+Math.random()*1.4)+'s';$('scene').appendChild(c);setTimeout(function(){c.remove()},3400)},i*35)})(i)}
+function banner(t,lose){var b=document.createElement('div');b.className='banner'+(lose?' lose':'');b.textContent=t;$('scene').appendChild(b);setTimeout(function(){b.remove()},2700)}
+function shake(){var s=$('scene');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}
+
+/* 演出 */
+function startFx(){view('counter');seq(['gong1','gong2','gong1','gong2'],260,'announce2');later(shake,300);later(function(){view('arch');banner('FIGHT!');sparks(8,35,65,15,55)},1300);say('選手、入場です！ ……さあ、試合開始ですよ！！','excited')}
+function resultFx(t){
+  if(/^(勝|優勝|制覇|的中)/.test(t)){view('counter');seq(['clap1','clap2','clap1','clap2','winner'],320,'winner');later(function(){banner(/的中/.test(t)?'的中！':/優勝/.test(t)?'CHAMPION!':'WINNER!');confetti(70)},200);later(function(){coins(10)},1500);
+    say(/的中/.test(t)?'的中です！ おめでとうございます！ こちら、配当金ですよ！':/優勝/.test(t)?'優勝ですよ！！ すごいです……本当にすごいです！！':'勝者、'+myName()+'さん！ おおっ、いい試合でしたね！','excited',6000)}
+  else if(/^(負|外れ|敗)/.test(t)){view('counter');seq(['worry','sad'],700,'serious');later(function(){banner(/外れ/.test(t)?'外れ……':'LOSE',true)},200);
+    say(/外れ/.test(t)?'うぅ、外れちゃいましたね……でも、いい試合でした！':'お疲れさまでした。負けた試合ほど、次につながりますよ。……一緒に振り返りましょう！','worry',6000)}
+  else if(/^(引|終了|中断)/.test(t)){view('counter');seq(['bow'],900,'smile');say('お疲れさまでした！ とってもいい試合でしたよ！','smile',5000)}
+}
+
+/* タブ */
+var TAB_LINE={match:['試合への参加ですね！ 今日の対戦予定はこちらですよ！','excited'],mock:['模擬戦ですか！ 今日の稽古相手はこちらです。ふふっ、私も混ぜてくださいね！','grin'],watch:['観戦ですね！ 今日の試合、どっちに賭けますか？','announce1'],cup:['大会のトーナメント表です！ 優勝トロフィー、ぴかぴかに磨いておきましたよ！','point2'],shop:['交換所です！ ポイントで、いい品と交換できますよ！','smile']};
+var TAB_VIEW={match:'counter',mock:'counter',watch:'arch',cup:'board',shop:'counter'};
+function setTab(t){TAB=t;
+  document.querySelectorAll('#tabs button').forEach(function(x){x.classList.toggle('on',x.dataset.t===t)});
+  document.querySelectorAll('.pane').forEach(function(p){p.classList.toggle('on',p.dataset.p===t)});
+  $('ledger').scrollTop=0;view(TAB_VIEW[t]);
+  if(!WORKING){if(t==='cup')seq(['point1','point2'],450,'point2');else if(t==='watch')seq(['announce1','announce2'],500,'announce1');else if(t==='mock')seq(['grin'],300,'grin');else face(TAB_LINE[t][1])}
+  var l=TAB_LINE[t];say(l[0],l[1],5000);draw()}
+document.querySelectorAll('#tabs button').forEach(function(b){b.onclick=function(){greet=false;setTab(b.dataset.t)}});
+
+/* 描画 */
+function foeCard(f,i,st,lg){
+  var cur=i===st,done=i<st,lock=i>st,ft=f[1]==='闘士',w=LG[lg].win;
+  var h='<div class="q'+(cur?' cur':'')+(done?' done':'')+(lock?' lock':'')+'"><div class="t"><span class="no">第'+(i+1)+'戦</span><span>'+esc(f[0])+'</span><span class="bd '+(ft?'ftr':'mon')+'">'+f[1]+'</span>'+(ft?'<span class="bd half">ダメージ半分</span>':'')+(done?'<span class="bd ok">勝利</span>':cur?'<span class="bd now">次の相手</span>':'')+'</div>';
+  h+='<div class="meta">'+(f[2]?esc(f[2])+'　':'')+'<b>Lv'+f[3]+'</b>　'+f[4]+'</div>';
+  if(cur||done)h+='<div class="mv">技：'+esc(f[5])+'</div>';
+  if(cur){h+='<div class="rw"><span>'+fmt(w[0])+' G</span><span>'+fmt(w[1])+' XP</span><span>'+w[2]+' P</span></div>';
+    h+='<div class="acts"><button type="button" class="btn gold sm" data-fight="'+i+'">挑戦する</button></div>'}
+  return h+'</div>'}
+function charSide(f,o,pick,no,side){return '<div class="side'+(pick?' pick':'')+'"><b>'+esc(f[0])+'</b><small>'+esc(f.kind==='闘士'?f[1]+'（闘士）':f[1]+'・'+f[2])+' Lv'+f[3]+'</small><span class="odds">×'+o.toFixed(1)+'</span>'+(no?'':'<button type="button" class="btn sm" style="margin-top:4px" data-bet="'+side+'">'+(pick?'選択中':'賭ける')+'</button>')+'</div>'}
+function bets(){return(arr(A.bet)||[]).filter(Boolean)}
+function owned(){return(arr(AC.owned)||[]).map(nm).filter(Boolean)}
+function equipped(){return(arr(AC.equip)||[]).map(accOf).filter(Boolean).slice(0,2)}
+function cupPrize(){var o=owned();for(var i=1;i<=3;i++){var a=accOf(SPECIAL[i][1]);if(o.indexOf(a.n)<0)return a}return null}
+function draw(){
+  var p=P(),gold=num(p.gold),ptv=pt();
+  $('gold').textContent=fmt(gold);$('pt').textContent=fmt(ptv);
+  [['purse',gold,prevGold,''],['ppurse',ptv,prevPt,'P']].forEach(function(x){if(isFinite(x[2])&&isFinite(x[1])&&x[1]!==x[2]){var e=document.createElement('span');e.className='pop '+(x[1]<x[2]?'dn':'up');e.textContent=(x[1]>x[2]?'+':'')+fmt(x[1]-x[2])+x[3];$(x[0]).appendChild(e);setTimeout(function(){e.remove()},1300)}});
+  prevGold=gold;prevPt=ptv;
+  /* 自分 */
+  var lg=league(),hp=num(p.hp),mhp=num(p.maxHp),mp=num(p.mp),mmp=num(p.maxMp),win=num(A.win)||0,lose=num(A.lose)||0;
+  function bar(c,v,m){var r=isFinite(v)&&isFinite(m)&&m>0?Math.max(0,Math.min(100,v/m*100)):0;return '<div class="bar '+c+(c===''&&r<30&&isFinite(v)?' low':'')+'"><i style="width:'+r+'%"></i><span>'+(c?'MP ':'HP ')+(isFinite(v)?fmt(v):'—')+' / '+(isFinite(m)?fmt(m):'—')+'</span></div>'}
+  $('me').innerHTML='<div class="em lg-'+lg+'">'+({'ブロンズ':'BRONZE','シルバー':'SILVER','ゴールド':'GOLD','王者':'CHAMP'}[lg])+'</div><div class="inf"><b>'+esc(myName())+'</b>　<small>Lv'+(isFinite(num(p.level))?num(p.level):'—')+' '+esc(nm(p.job))+' '+esc(nm(p.rank))+'</small>'+
+    '<div class="bars">'+bar('',hp,mhp)+bar('mp',mp,mmp)+'</div><div class="rec"><span>戦績 <b>'+win+'</b>勝 <b>'+lose+'</b>敗</span><span>勝ち抜き最高 <b>'+(num(A.best)||0)+'</b>連勝</span>'+(arr(A.title)&&A.title.length?'<span>称号 <b>'+esc(A.title.map(nm).join('・'))+'</b></span>':'')+((num(AC.trophy)||0)?'<span>🏆 <b>'+num(AC.trophy)+'</b></span>':'')+'</div></div><div class="mini">'+equipped().map(function(a){return '<img src="'+ACC_IMG+a.k+'.webp" alt="'+esc(a.n)+'" title="'+esc(a.n)+'">'}).join('')+'</div>';
+  var lt=String(A.last||'').trim();$('lastbox').innerHTML=lt?'<div class="last '+(/^(勝|優勝|制覇|的中)/.test(lt)?'win':/^(負|外れ|敗)/.test(lt)?'lose':'')+'">直近の結果：'+esc(lt)+'</div>':'';
+  /* 階級戦 */
+  if(lg==='王者'){$('lgsub').textContent='全リーグ制覇';$('ladder').innerHTML='';$('league').innerHTML='<div class="q cur"><div class="t">闘技場王者</div><div class="meta">すべてのリーグを制覇しました。勝ち抜き戦と大会で腕を磨き続けましょう。</div></div>'}
+  else{var L=LG[lg],st=Math.min(step(),L.foes.length-1);
+    $('lgsub').textContent=lg+'リーグ（'+L.foes.length+'戦）　制覇ボーナス '+fmt(L.clear[0])+'G・'+L.clear[1]+'P';
+    $('ladder').innerHTML=L.foes.map(function(f,i){return '<i class="'+(i<step()?'ok':i===st?'now':'')+'"></i>'}).join('');
+    $('league').innerHTML=L.foes.map(function(f,i){return foeCard(f,i,st,lg)}).join('')+
+      '<table class="tb"><tr><th>リーグ</th><th>1勝ごと</th><th>制覇ボーナス</th></tr>'+LEAGUES.map(function(l){var x=LG[l];return '<tr'+(l===lg?' style="background:#f0c86033;font-weight:700"':'')+'><td>'+l+'</td><td class="n">'+fmt(x.win[0])+'G・'+x.win[1]+'XP・'+x.win[2]+'P</td><td class="n">'+fmt(x.clear[0])+'G・'+x.clear[1]+'P</td></tr>'}).join('')+'</table>'}
+  /* 勝ち抜き */
+  var sk=num(A.streak)||0,n=sk+1;
+  $('gauntlet').innerHTML='<div class="q'+(sk?' cur':'')+'"><div class="t">'+(sk?'<span class="bd now">'+sk+'連勝中</span>':'')+'<span>次は'+n+'戦目</span></div><div class="meta">相手は今のリーグまでの魔物・闘士から、ティナが組みます。途中でやめれば獲得分はそのまま。負けると、その挑戦で得たGの半分を失います。</div>'+
+    '<div class="rw"><span>次の勝利：'+fmt(GAUNT[0]*n)+' G</span><span>'+fmt(GAUNT[1]*n)+' XP</span><span>'+GAUNT[2]*n+' P</span></div><div class="acts">'+(sk?'<button type="button" class="btn sub sm" data-gquit>ここでやめる</button>':'')+'<button type="button" class="btn gold sm" data-gaunt>'+(sk?'次の試合へ':'勝ち抜き戦に挑む')+'</button></div></div>';
+  /* 模擬戦 */
+  $('mocksub').textContent=CLK.day+'日目（日替わり）';
+  $('mocks').innerHTML=TODAY.mock.map(function(c,i){return '<div class="q"><div class="t"><span>'+esc(c[0])+'</span><span class="bd chr">'+esc(c[1])+'</span><span class="bd rk">'+c[2]+' Lv'+c[3]+'</span><span class="bd half">キャラ同士</span></div><div class="ln">ティナ「'+esc(c[4])+'」</div>'+
+    '<div class="rw"><span>勝ち '+MOCK_RW.win[0]+'XP・'+MOCK_RW.win[1]+'P</span><span>負け '+MOCK_RW.lose[0]+'XP・'+MOCK_RW.lose[1]+'P</span></div><div class="acts"><button type="button" class="btn gold sm" data-mock="'+i+'">模擬戦を申し込む</button></div></div>'}).join('');
+  $('rule').innerHTML='模擬戦・大会・観戦の試合、闘士との試合に使います。モンスター戦は通常どおり。<ul>'+RULES.map(function(r){return '<li>'+r+'</li>'}).join('')+'<li>模擬戦は、どちらかのHPが最大HPの<b>2割以下</b>になったら終了（戦闘不能にしない）</li></ul>';
+  /* 観戦 */
+  var BS=bets();$('betn').hidden=!BS.length;$('betn').textContent=BS.length;
+  $('watchsub').textContent=CLK.day+'日目'+(isNight()?'（ナイトマッチあり）':'');
+  $('watch').innerHTML=TODAY.watch.map(function(m){var pend=BS.filter(function(b){return num(b.m)===m.no})[0],sel=BET[m.no]||{};
+    var h='<div class="q'+(pend?' cur':'')+'"><div class="t"><span class="no">第'+m.no+'試合</span>'+(m.night?'<span class="bd now">ナイトマッチ</span>':'')+'<span class="bd half">キャラ同士</span>'+(pend?'<span class="bd rk">'+esc(nm(pend.on))+'に'+fmt(num(pend.g))+'G</span>':'')+'</div>';
+    h+='<div class="vs">'+charSide(m.a,m.oa,sel.side==='a',!!pend,m.no+':a')+'<span class="x">VS</span>'+charSide(m.b,m.ob,sel.side==='b',!!pend,m.no+':b')+'</div>';
+    if(!pend&&sel.side)h+='<div class="acts"><span class="muted">賭け金</span><span class="amt">'+[100,500,1000].map(function(v){return '<button type="button" data-amt="'+m.no+':'+v+'" class="'+(sel.g===v?'on':'')+'">'+fmt(v)+'G</button>'}).join('')+'</span><button type="button" class="btn gold sm" data-place="'+m.no+'"'+(sel.g?'':' disabled')+'>この内容で賭ける</button></div>';
+    else if(!pend)h+='<div class="acts"><button type="button" class="btn sub sm" data-see="'+m.no+'">賭けずに観戦する</button></div>';
+    else h+='<div class="acts"><span class="muted">当たれば '+fmt(Math.floor(num(pend.g)*num(pend.x)))+'G が戻ります</span><button type="button" class="btn sm" data-see="'+m.no+'">試合を観る</button></div>';
+    return h+'</div>'}).join('');
+  /* 大会 */
+  var C=TODAY.cup,cu=A.cup||{},mine=num(cu.day)===C.day,won=mine?(num(cu.won)||0):0,out=mine&&!!cu.out,left=C.day-CLK.day;
+  $('cupn').hidden=!isCupDay();
+  $('cupbox').innerHTML='<b>第'+C.no+'回 レムリア杯</b>　<small>'+C.day+'日目 開催</small><br>'+(left>0?'<span class="cd">あと'+left+'日</span>　<small>当日の朝〜昼に受付。参加費 '+fmt(CUP_FEE)+'G</small>':
+    mine?(out?'<span class="cd">敗退</span>　<small>'+['1回戦','準決勝','決勝'][Math.min(2,won)]+'で敗退しました</small>':won>=3?'<span class="cd">優勝！</span>':'<span class="cd">'+['1回戦','準決勝','決勝'][won]+'</span>　<small>次の試合へ</small><div class="acts" style="display:flex;justify-content:flex-end"><button type="button" class="btn gold sm" data-cupnext>次の試合へ</button></div>'):
+    (CLK.time==='夕方'||CLK.time==='夜'?'<span class="cd">本日開催</span>　<small>受付は終了しました（朝〜昼のみ）</small>':'<span class="cd">本日開催！</span><div class="acts" style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><small>参加費 '+fmt(CUP_FEE)+'G・8人・3勝で優勝</small><button type="button" class="btn gold sm" data-cup>エントリーする</button></div>'));
+  $('cupsub').textContent=mine?'あなたの位置は赤枠':'組み合わせは開催日で決まります';
+  function ent(e,ko){if(e==='YOU')return '<div class="e you'+(ko?' out':'')+'">'+esc(myName())+'</div>';return '<div class="e">'+esc(e[0])+' <small style="color:#8a7a6a">'+esc(String(e[1]).split('・').pop())+'</small></div>'}
+  var yi=C.ent.indexOf('YOU'),r1=C.ent.map(function(e,i){return ent(e,out&&won===0&&i===yi)}).join(''),r2='',r3='';
+  for(var i=0;i<4;i++){var me1=mine&&Math.floor(yi/2)===i&&won>=1;r2+=me1?'<div class="e you'+(out&&won===1?' out':'')+'">'+esc(myName())+'</div>':'<div class="e tbd">勝者</div>'}
+  for(var j=0;j<2;j++){var me2=mine&&Math.floor(yi/4)===j&&won>=2;r3+=me2?'<div class="e you'+(out&&won===2?' out':'')+'">'+esc(myName())+'</div>':'<div class="e tbd">勝者</div>'}
+  $('brk').innerHTML='<div class="rd">1回戦</div><div class="rd">準決勝</div><div class="rd">決勝</div><div class="col">'+r1+'</div><div class="col">'+r2+'</div><div class="col">'+r3+'</div>';
+  var cp=cupPrize();CUP_PRIZE[0][4]=(cp?'優勝賞品「'+cp.n+'」（'+cp.e+'）':'優勝賞品は3つとも獲得済み → 代わりに300P')+'＋記念トロフィー「レムリア杯」';
+  $('prize').innerHTML='<tr><th>成績</th><th>G</th><th>XP</th><th>P</th></tr>'+CUP_PRIZE.map(function(x){return '<tr><td>'+x[0]+(x[4]?'<br><small>'+x[4]+'</small>':'')+'</td><td class="n">'+fmt(x[1])+'</td><td class="n">'+fmt(x[2])+'</td><td class="n">'+x[3]+'</td></tr>'}).join('');
+  /* アクセサリー・交換所 */
+  var own=owned(),eq=equipped();
+  $('slots').innerHTML=[0,1].map(function(i){var a=eq[i];return a?'<div class="slot"><img src="'+ACC_IMG+a.k+'.webp" alt=""><div><b>'+esc(a.n)+'<span class="fam">'+a.f+'</span></b><small>'+esc(a.e)+'</small></div></div>':'<div class="slot empty"><div><b style="color:#c8b8a0">空き</b><small>アクセサリーをつけられます</small></div></div>'}).join('');
+  $('shopsub').textContent='所持 '+fmt(ptv)+'P';
+  function card(a,i,sp){var has=own.indexOf(a.n)>=0,on=eq.some(function(x){return x.n===a.n}),btn='';
+    if(on)btn='<button type="button" class="btn sub sm" data-off="'+esc(a.n)+'">はずす</button>';
+    else if(has)btn='<button type="button" class="btn sm" data-on="'+esc(a.n)+'">つける</button>';
+    else if(!sp){var ok=ptv>=a.p;btn='<button type="button" class="btn sm'+(ok?' gold':'')+'" data-swap="'+i+'"'+(ok?'':' disabled')+'>交換</button>'}
+    return '<div class="it'+(has?' own':'')+(on?' on':'')+'"><div class="ic"><img src="'+ACC_IMG+a.k+'.webp" alt=""><div><b>'+esc(a.n)+'<span class="fam">'+a.f+'</span></b></div></div><small>'+esc(a.e)+(sp?'<br><i style="color:#a0501a">'+esc(a.how)+'</i>':'')+'</small><div class="pr"><span>'+(sp?(has?'所持':'—'):(has?'所持':a.p+' P'))+'</span>'+btn+'</div></div>'}
+  $('shop').innerHTML=ALL_ACC.slice(0,SHOP.length).map(function(a,i){return card(a,i,false)}).join('');
+  $('special').innerHTML=ALL_ACC.slice(SHOP.length).map(function(a,i){return card(a,i,true)}).join('');
+  $('live').hidden=!B.active;
+  $('leave').disabled=sending;$('send').disabled=sending;
+}
+
+/* ボタン → 会話欄 */
+function fdesc(f){return f[1]==='闘士'?'闘士・'+f[2]+' Lv'+f[3]+'・'+f[4]:'魔物 Lv'+f[3]+'・'+f[4]}
+document.addEventListener('click',function(e){
+  var t;greet=false;
+  if(t=e.target.closest('[data-fight]')){var lg=league(),L=LG[lg],f=L.foes[+t.dataset.fight];if(!f)return;
+    put('「ティナさん、階級戦に挑戦します！」\n【階級戦】'+lg+'リーグ 第'+(+t.dataset.fight+1)+'戦：'+f[0]+'（'+fdesc(f)+'／技：'+f[5]+'）'+(f[1]==='闘士'?'／キャラ同士の戦闘ルール':'')+'／勝利報酬：'+fmt(L.win[0])+'G・'+L.win[1]+'XP・'+L.win[2]+'P'+(+t.dataset.fight===L.foes.length-1?'（制覇でさらに'+fmt(L.clear[0])+'G・'+L.clear[1]+'P）':''),
+      [f[1]==='闘士'?'登録しますね！ 相手は'+f[0]+'さん……ふふっ、いい勝負になりそうです！':'登録しますね！ 相手は'+f[0]+'。魔物戦なので、ダメージは通常どおりですよ！','excited']);
+    view('counter');seq(['entry1','entry2','entry1','entry2'],450,'excited');return}
+  if(t=e.target.closest('[data-gaunt]')){var sk=num(A.streak)||0,n=sk+1;put('「ティナさん、勝ち抜き戦'+(sk?'、次の試合をお願いします！」':'に挑みます！」')+'\n【勝ち抜き戦】'+(sk?sk+'連勝中・':'')+n+'戦目／次の勝利で'+fmt(GAUNT[0]*n)+'G・'+fmt(GAUNT[1]*n)+'XP・'+GAUNT[2]*n+'P（HP・MPは回復しない。負けるとこの挑戦で得たGの半分を失う）',
+    [sk?'まだ行くんですか！？ おおっ、いいですね！ 次の相手、呼んできます！':'勝ち抜き戦ですね！ 回復はなしですよ、覚悟はいいですか？','excited']);seq(['entry1','entry2'],450,'grin');return}
+  if(e.target.closest('[data-gquit]')){put('「ティナさん、勝ち抜き戦はここでやめておきます」',['賢い判断ですよ！ ここまでの報酬、すぐに用意しますね！','smile']);return}
+  if(t=e.target.closest('[data-mock]')){var c=TODAY.mock[+t.dataset.mock];if(!c)return;var me=c===TINA;
+    put((me?'「ティナさん、手合わせをお願いできますか？」':'「ティナさん、'+c[0]+'さんと模擬戦をさせてください！」')+'\n【模擬戦】相手：'+c[0]+'（'+c[1]+'・'+c[2]+' Lv'+c[3]+'）／キャラ同士の戦闘ルール／どちらかのHPが最大HPの2割以下で終了／報酬：勝ち'+MOCK_RW.win[0]+'XP・'+MOCK_RW.win[1]+'P、負け'+MOCK_RW.lose[0]+'XP・'+MOCK_RW.lose[1]+'P',
+      me?['私とですか！？ ふふっ、腕が鳴ります！ ガントレット、着けてきますね！','excited']:[c[0]+'さんに声をかけてきますね！ 審判は私がやりますよ！','smile']);seq(me?['surprise','excited','grin']:['entry1','entry2'],450,me?'grin':'smile');return}
+  if(t=e.target.closest('[data-train]')){var eye=t.dataset.train==='eye';put(eye?'「ティナさん、私の動きを見て、気づいたことを教えてください」':'「ティナさん、訓練場で技の確認をさせてください」',eye?['任せてください！ 間合いとクセ、ばっちり見ちゃいますよ！','serious']:['訓練用の人形、出しておきますね！ 技の名前、ちゃんと叫んでくださいよ！','smile']);seq(eye?['serious','board']:['point1','point2'],600,eye?'serious':'smile');return}
+  if(t=e.target.closest('[data-bet]')){var q=t.dataset.bet.split(':');BET[q[0]]={side:q[1],g:(BET[q[0]]||{}).g};draw();var m=TODAY.watch[+q[0]-1],f=q[1]==='a'?m.a:m.b;say(f[0]+'に賭けるんですね！ 金額を選んでください！','ticket1',5000);return}
+  if(t=e.target.closest('[data-amt]')){var a2=t.dataset.amt.split(':');(BET[a2[0]]=BET[a2[0]]||{}).g=+a2[1];draw();return}
+  if(t=e.target.closest('[data-place]')){var no=+t.dataset.place,m2=TODAY.watch[no-1],sb=BET[no]||{};if(!sb.side||!sb.g)return;var f2=sb.side==='a'?m2.a:m2.b,o=sb.side==='a'?m2.oa:m2.ob;
+    put('「ティナさん、第'+no+'試合、'+f2[0]+'に'+fmt(sb.g)+'G賭けます！」\n【観戦】第'+no+'試合 '+m2.a[0]+' 対 '+m2.b[0]+'（キャラ同士の戦闘ルール）／'+f2[0]+'に'+fmt(sb.g)+'G・配当'+o.toFixed(1)+'倍（当たれば'+fmt(Math.floor(sb.g*o))+'G）',['はいっ、券を発行しますね！ ……'+f2[0]+'、がんばれー！','ticket2']);seq(['ticket1','ticket2'],600,'ticket2');return}
+  if(t=e.target.closest('[data-see]')){var m3=TODAY.watch[+t.dataset.see-1];put('「ティナさん、第'+m3.no+'試合（'+m3.a[0]+' 対 '+m3.b[0]+'）を観戦します」',['こちらの席へどうぞ！ いい試合になりますよ～！','announce1']);view('arch');return}
+  if(e.target.closest('[data-cup]')){var C=TODAY.cup;put('「ティナさん、大会にエントリーします！」\n【大会】第'+C.no+'回レムリア杯（'+C.day+'日目）／参加費'+fmt(CUP_FEE)+'G／8人トーナメント・3勝で優勝・試合ごとにHP/MP全回復・キャラ同士の戦闘ルール／1回戦の相手：'+(function(){var y=C.ent.indexOf('YOU'),o=C.ent[y^1];return o[0]})(),['エントリー、受け付けました！ わあ、ドキドキしますね！','excited']);seq(['entry1','entry2','clap1','clap2'],450,'excited');return}
+  if(e.target.closest('[data-cupnext]')){put('「ティナさん、次の試合に進みます！」',['次の試合、もうすぐですよ！ 深呼吸、深呼吸！','excited']);return}
+  if(t=e.target.closest('[data-swap]')){var s=SHOP[+t.dataset.swap];if(!s)return;put('「ティナさん、闘技場ポイントで「'+s[1]+'」と交換してください」（'+s[3]+'P／アクセサリー・'+s[4]+'の系統：'+s[2]+'）',['「'+s[1]+'」ですね！ いい選択だと思いますよ！','smile']);seq(['pay1','pay2'],600,'smile');return}
+  if(t=e.target.closest('[data-on]')){var a=accOf(t.dataset.on),eq=equipped(),same=eq.filter(function(x){return x.f===a.f&&a.f!=='王者'})[0],rm=same||(eq.length>=2?eq[1]:null);
+    put('（アクセサリーを付け替える）'+(rm?'「'+rm.n+'」を外して、':'')+'「'+a.n+'」をつける。（効果：'+a.e+'）',['「'+a.n+'」、よく似合ってますよ！','smile']);return}
+  if(t=e.target.closest('[data-off]')){put('（アクセサリーを外す）「'+t.dataset.off+'」を外す。',['外しておきますね。大事にしまっておいてください！','smile']);return}
+});
+
+/* 会話欄 */
+function put(text,line){var m=$('msg');m.value=text;grow();m.focus();m.setSelectionRange(m.value.length,m.value.length);$('status').textContent='書き換えてもOK。「送る」かEnterで送信します。';if(line)say(line[0],line[1],4500)}
+function talk(text){
+  text=String(text||'').trim();if(!text||sending)return;
+  if(typeof sendMessage!=='function'){$('status').textContent='本編チャットで送信できます：'+text.slice(0,40)+'…';return}
+  sending=true;draw();$('status').textContent='送信中…';
+  Promise.resolve().then(function(){return sendMessage(text)}).then(function(){
+    if($('msg').value.trim()===text){$('msg').value='';grow()}$('status').textContent='チャットに送信しました。返事はチャット欄に届きます。'
+  },function(){$('status').textContent='送信できませんでした。もう一度お試しください。';face('surprise')}).then(function(){sending=false;draw()});
+}
+$('send').onclick=function(){talk($('msg').value)};
+$('msg').addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();talk(this.value)}});
+function grow(){var m=$('msg');m.style.height='36px';m.style.height=Math.min(84,m.scrollHeight+2)+'px';m.style.overflowY=m.scrollHeight>84?'auto':'hidden'}
+$('msg').addEventListener('input',grow);
+function tpl(open){$('chips').classList.toggle('open',open);$('tpl').classList.toggle('on',open);$('tpl').textContent=open?'定型文 ▴':'定型文 ▾'}
+$('tpl').onclick=function(e){e.stopPropagation();tpl(!$('chips').classList.contains('open'))};
+document.addEventListener('click',function(e){if(!e.target.closest('#chips')&&!e.target.closest('#tpl'))tpl(false)});
+document.querySelectorAll('#chips button').forEach(function(b){b.onclick=function(){tpl(false);put(b.dataset.say)}});
+
+/* 退場（2回押し） */
+$('leave').onclick=function(){
+  var b=this;if(sending)return;
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='もう一度';$('status').textContent='送信内容：'+LEAVE_TEXT;clearTimeout(b._t);b._t=setTimeout(function(){b.classList.remove('arm');b.textContent=b.dataset.label;$('status').textContent=''},8000);return}
+  clearTimeout(b._t);b.classList.remove('arm');b.textContent=b.dataset.label;
+  if(typeof sendMessage!=='function'){$('status').textContent='本編チャットで送信できます：'+LEAVE_TEXT;return}
+  sending=true;draw();$('status').textContent='送信中…';
+  Promise.resolve().then(function(){return sendMessage(LEAVE_TEXT)}).then(function(){$('status').textContent='チャットに送信しました。';view('counter');seq(['bow'],900,'smile');say('ありがとうございました！ また試合しに来てくださいね！','smile')},function(){$('status').textContent='送信できませんでした。もう一度お試しください。'}).then(function(){sending=false;draw()});
+};
+
+/* ===== StoryEngine から呼ばれる ===== */
+function read(sd,name){var v;try{v=sd.getValue(name);if(v===undefined)v=sd.getValue('var_'+name)}catch(e){var o=sd&&sd.getObject?sd.getObject():{};v=o[name]!==undefined?o[name]:o['var_'+name]}return v}
+function onUpdateData(statusData){
+  var bad=false;
+  try{S=parse(read(statusData,STATE_VAR))||{}}catch(e){bad=true}
+  try{A=parse(read(statusData,ARENA_VAR))||{}}catch(e){bad=true}
+  try{B=parse(read(statusData,BATTLE_VAR))||{}}catch(e){B={}}
+  try{AC=parse(read(statusData,ACC_VAR))||{}}catch(e){AC={}}
+  $('err').hidden=!bad;if(bad)$('err').textContent='記録の一部を読み込めませんでした。前回の表示を維持しています。';
+  try{var ck=parse(read(statusData,CLOCK_VAR))||{},dy=num(ck.day),tm=String(ck.time||'').trim();CLK={day:isFinite(dy)&&dy>0?Math.floor(dy):1,time:/^(朝|昼|夕方|夜)$/.test(tm)?tm:'朝'}}catch(e){}
+  var key=CLK.day+'|'+CLK.time;if(key!==DAYKEY){var newDay=DAYKEY&&DAYKEY.split('|')[0]!==String(CLK.day);DAYKEY=key;regen();setBg();BET={};
+    if(newDay&&!WORKING)say(isCupDay()?'おはようございます！ 今日は大会の日ですよ！ 受付は昼までです！':'おはようございます！ 今日の稽古相手と試合、入れ替えましたよ！','excited',5000)}
+  var act=!!B.active,lt=String(A.last||'').trim();
+  if(prevActive===false&&act)startFx();
+  else if(prevLast!==undefined&&lt&&lt!==prevLast)resultFx(lt);
+  prevActive=act;prevLast=lt;draw();
+}
+setBg();regen();view('counter');draw();
+setTimeout(function(){if(greet){seq(['bow'],900,'smile');say('いらっしゃいませ！ レムリア闘技場へようこそ！ 今日は試合ですか？ 観戦ですか？','smile')}},2200);
+var IDLE=[['よーし、私も負けてられませんね！','grin'],['ふふっ、腕が鳴ります！','smug'],['さっきの試合、見ました！？ あの踏み込み、すごかったですよ！','excited'],['ガントレット、レーナさんに整備してもらったばかりなんです！','smile'],['リーナさんのところ、今日も忙しそうでしたね～','laugh']];
+setInterval(function(){if(WORKING||document.activeElement===$('msg')||$('msg').value||document.querySelector('.arm')||B.active)return;var l=isNight()&&Math.random()<.4?['夜の試合って、松明の明かりで雰囲気が出るんですよ！','grin']:IDLE[Math.floor(Math.random()*IDLE.length)];say(l[0],l[1],6000)},20000);
+</script>
