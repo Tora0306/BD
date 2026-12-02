@@ -1,0 +1,2 @@
+
+Also maintain {{var_accessories}} as a JSON STRING {"owned":[],"equip":[],"trophy":0}. owned: accessory names the player actually received (an arena exchange confirmed by ティナ, 王者の証 for clearing the Gold league, a tournament champion's prize, or an accessory confirmed found or given). equip: at most 2 names from owned, changed only when the player confirms putting on or taking off an accessory outside battle; never two of the same family (see # アクセサリー). trophy: number of レムリア杯 trophies won. If unclear, keep values.
